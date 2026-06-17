@@ -180,11 +180,11 @@ recover the target type on read. That ref-aware codec is **`RefCodecs.json(...)`
 
 ```java
 // Manager module only — for entities that contain Ref fields.
-RefRegistry world = new RefRegistry();
+RefRegistry refRegistry = new RefRegistry();
 EntityDescriptor.builder(UUID.class, Player.class)
         .collection("players")
         .keyExtractor(Player::getUuid)
-        .codec(world.codec(Player.class))   // ref-aware; from everydatabase-manager
+        .codec(refRegistry.codec(Player.class))   // ref-aware; from everydatabase-manager
         .build();
 ```
 

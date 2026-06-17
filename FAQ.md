@@ -77,12 +77,12 @@ deployment supports it. → [[Transactions]] · [[MongoDB]]
 
 ### `IllegalStateException` — "Ref … is not bound to a RefRegistry"
 
-**Cause.** You called `peek()`/`resolve()` on a bare `Ref.of(key, type)`. It's unbound — there's no
-global registry to fall back to.
+**Cause.** You called `peek()`/`resolve()` on an unbound `Ref.of(key, type, null)`. It's unbound —
+there's no global registry to fall back to.
 
-**Fix.** Bind it: build with `world.ref(key, type)` or `Ref.of(key, type, world)`, or read the entity
-back through a `world.codec(...)` codec (which binds every `Ref` it deserializes). On `resolve()` this
-surfaces as a *failed future*; on `peek()` as a synchronous throw. → [[Caching & References]]
+**Fix.** Bind it: build with `refRegistry.ref(key, type)` or `Ref.of(key, type, refRegistry)`, or read
+the entity back through a `refRegistry.codec(...)` codec (which binds every `Ref` it deserializes). On
+`resolve()` this surfaces as a *failed future*; on `peek()` as a synchronous throw. → [[Caching & References]]
 
 ---
 
@@ -90,9 +90,9 @@ surfaces as a *failed future*; on `peek()` as a synchronous throw. → [[Caching
 
 **Cause.** The ref is bound, but no `CachingManager` for that entity type exists **in that registry**.
 
-**Fix.** Create the manager during startup, before any resolve — `world.manager(DESCRIPTOR, storage,
-policy)` (or a `CachingManager` subclass passing `world` to `super(...)`). Remember each registry is its
-own world; registering a manager in a *different* registry doesn't help. → [[Caching Managers]]
+**Fix.** Create the manager during startup, before any resolve — `refRegistry.manager(DESCRIPTOR, storage,
+policy)` (or a `CachingManager` subclass passing `refRegistry` to `super(...)`). Remember each registry is
+its own context; registering a manager in a *different* registry doesn't help. → [[Caching Managers]]
 
 ---
 

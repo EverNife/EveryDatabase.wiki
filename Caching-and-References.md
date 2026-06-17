@@ -27,24 +27,24 @@ public class Player {
 
 // 2. A RefRegistry owns your refs. It vends the ref-aware codec and the manager, so any
 //    Ref<?, Guild> read through this registry resolves through this registry's Guild manager.
-RefRegistry world = new RefRegistry();
+RefRegistry refRegistry = new RefRegistry();
 
 EntityDescriptor<UUID, Guild> GUILDS = EntityDescriptor.builder(UUID.class, Guild.class)
         .collection("guilds")
         .keyExtractor(Guild::getId)
-        .codec(world.codec(Guild.class))        // ref-aware codec bound to 'world'
+        .codec(refRegistry.codec(Guild.class))  // ref-aware codec bound to 'refRegistry'
         .build();
 
-CachingManager<UUID, Guild> guilds = world.manager(GUILDS, storage, CachePolicy.always());
+CachingManager<UUID, Guild> guilds = refRegistry.manager(GUILDS, storage, CachePolicy.always());
 
 // 3. Resolve a reference — it goes through the Guild manager (its cache, its backend).
-Player p = playerRepo.find(playerId).join().orElseThrow();  // playerRepo's codec = world.codec(Player.class)
+Player p = playerRepo.find(playerId).join().orElseThrow();  // playerRepo's codec = refRegistry.codec(Player.class)
 Optional<Guild> hot  = p.getGuild().peek();                 // synchronous, cache-only (hot path)
 p.getGuild().resolve().thenAccept(opt -> render(opt));      // async: cache hit, or load-and-cache
 ```
 
 `peek()` never does I/O; `resolve()` loads on a miss. The `Player` neither knows nor cares where
-its `Guild` lives or how it's cached — only that its reference was read through `world`.
+its `Guild` lives or how it's cached — only that its reference was read through `refRegistry`.
 
 > See it end-to-end in the tests: [`ManagerIntegrationTest`][it] and the entities under
 > [`manager/.../testdata`][td].
@@ -74,13 +74,13 @@ This is the whole design, and keeping the two apart is what makes it composable:
 A `Ref` holds no entity and no cache — only a key, the target type, and the `RefRegistry` it is bound
 to. When you resolve it, it looks up the entity type's manager **in that registry** and asks *that*
 manager (its cache, its backend, its policy). There is no global registry: each context owns its own
-(see [Multiple registries](#multiple-registries--one-type-many-worlds) below). The `Ref*` and
+(see [Multiple registries](#multiple-registries--one-type-many-registries) below). The `Ref*` and
 `Cache*` naming families stay separate on purpose.
 
 ```mermaid
 flowchart LR
-    P["Player<br/>(in MariaDB)"] -->|"holds Ref&lt;UUID,Guild&gt;<br/>= just a key, bound to 'world'"| R(Ref)
-    R -->|"looks up type in"| Reg[world: RefRegistry]
+    P["Player<br/>(in MariaDB)"] -->|"holds Ref&lt;UUID,Guild&gt;<br/>= just a key, bound to 'refRegistry'"| R(Ref)
+    R -->|"looks up type in"| Reg[refRegistry: RefRegistry]
     Reg -->|"Guild → GuildManager"| M[CachingManager]
     M -->|hit| C[(identity-map cache)]
     M -->|miss → load| B[(Guild backend)]
@@ -94,7 +94,7 @@ Everything hangs off a `RefRegistry`. Make one per context (a plugin, a subsyste
 *vends* the ref-aware codecs and the managers, so you can't half-wire it:
 
 ```java
-RefRegistry world = new RefRegistry();
+RefRegistry refRegistry = new RefRegistry();
 ```
 
 > 📌 **Note** — there is **no global registry**, on purpose. A shared static default would let two
@@ -104,15 +104,15 @@ RefRegistry world = new RefRegistry();
 ## Step 1 — a ref-aware codec
 
 A `Ref` field needs Jackson to write it as its key and recover the target type on read. Use
-`world.codec(Type.class)` (a bound, ref-aware codec) instead of a plain `JacksonJsonCodec` on any
+`refRegistry.codec(Type.class)` (a bound, ref-aware codec) instead of a plain `JacksonJsonCodec` on any
 entity that *contains* `Ref` fields:
 
 ```java
-.codec(world.codec(Guild.class))        // ref-aware codec bound to 'world'
+.codec(refRegistry.codec(Guild.class))  // ref-aware codec bound to 'refRegistry'
 ```
 
 > 📌 **Note** — only entities that *hold* `Ref` fields strictly need the ref-aware codec; a leaf
-> entity with no refs can use a plain `JacksonJsonCodec` (reading it through `world.codec(...)` is
+> entity with no refs can use a plain `JacksonJsonCodec` (reading it through `refRegistry.codec(...)` is
 > harmless too). `:core` can't depend on `:manager`, which is exactly why this ref-aware codec lives
 > in the manager module rather than being baked into core's codecs. See [[Codecs]].
 
@@ -127,13 +127,13 @@ On disk the result is byte-for-byte what storing the raw key would produce — n
 
 ## Step 2 — one manager per entity type
 
-Create a `CachingManager` per entity type at startup, through the registry. `world.manager(...)`
-creates it **and registers it** in `world`, so every `Ref<?, ThatType>` bound to `world` resolves
+Create a `CachingManager` per entity type at startup, through the registry. `refRegistry.manager(...)`
+creates it **and registers it** in `refRegistry`, so every `Ref<?, ThatType>` bound to `refRegistry` resolves
 through it:
 
 ```java
-// Convenience: unbounded cache with a default freshness policy, registered in 'world'.
-CachingManager<UUID, Guild> guilds = world.manager(GUILDS, storage, CachePolicy.always());
+// Convenience: unbounded cache with a default freshness policy, registered in 'refRegistry'.
+CachingManager<UUID, Guild> guilds = refRegistry.manager(GUILDS, storage, CachePolicy.always());
 
 // Full control: a domain-named subclass with bounded LRU + default policy.
 public final class GuildManager extends CachingManager<UUID, Guild> {
@@ -182,9 +182,10 @@ CompletableFuture<Optional<Guild>> fut = guilds.resolve(guildId); // load on mis
 ```
 
 Build refs programmatically when you need to. To **resolve** a hand-built ref, bind it to a registry
-with `world.ref(key, Guild.class)` (or `Ref.of(key, Guild.class, world)`). A bare
-`Ref.of(key, Guild.class)` is **unbound** — fine to put on an entity and save (only the key is
-written), but resolving it fails fast. `Ref.empty(Guild.class)` means "points at nothing" (a JSON
+with `refRegistry.ref(key, Guild.class)` (or `Ref.of(key, Guild.class, refRegistry)`). A bare
+`Ref.of(key, Guild.class, null)` is **unbound** — that explicit `null` registry is how you build an
+unbound ref: fine to put on an entity and save (only the key is written), but resolving it fails
+fast. `Ref.empty(Guild.class)` means "points at nothing" (a JSON
 `null` round-trips to an empty `Ref`, never a bare `null`).
 
 ---
@@ -285,8 +286,8 @@ Nesting falls out for free: **each entity type has its own manager**, with its o
 `Guild` held in memory does **not** drag its `GuildBattleData` in — it only holds the key.
 
 ```java
-new GuildManager(storage, world).preloadAll().join();                      // guilds resident (always())
-world.manager(BATTLE, storage, CachePolicy.ttl(ofMinutes(3)));             // battle data lazy, 3-min TTL
+new GuildManager(storage, refRegistry).preloadAll().join();                // guilds resident (always())
+refRegistry.manager(BATTLE, storage, CachePolicy.ttl(ofMinutes(3)));       // battle data lazy, 3-min TTL
 
 Guild g = player.getGuild().peek().orElseThrow();                          // memory
 g.getBattleData().resolve().thenAccept(opt -> render(opt));               // backend on cold miss, then TTL'd
@@ -321,15 +322,15 @@ all six real backends in [`MultiBackendRefExampleTest`][multi].
 
 ---
 
-## Multiple registries — one type, many worlds
+## Multiple registries — one type, many registries
 
 Because there is **no global registry**, two independent contexts (two plugins, two authors) can each
 register a manager for the **same** entity type, backed by **different** storages, and never collide.
 A `Ref` resolves only against the registry it was bound to (by the codec that read it), so the same
-key resolves to different data in different worlds:
+key resolves to different data in different registries:
 
 ```java
-// Two worlds, each its own registry + its own stores. Both register a Hero manager — same type!
+// Two registries, each its own registry + its own stores. Both register a Hero manager — same type!
 RefRegistry survival = new RefRegistry();
 RefRegistry lobby    = new RefRegistry();
 survival.manager(heroDesc(survival), survivalStore, CachePolicy.always());   // Hero -> survivalStore
@@ -389,11 +390,9 @@ opt-in; freshness is a knob you own.
 - [[Codecs]] — why `RefCodecs` lives in this module and how it relates to core codecs.
 - [[Optimistic Locking]] — the conflict→auto-evict interaction.
 - [[Choosing a Backend]] — pick a backend per reference.
-- Design rationale & the cell/stamp model: [`specs/SPEC_refs_and_managers.md`][spec].
 
 [it]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/ManagerIntegrationTest.java
 [td]: https://github.com/EverNife/EveryDatabase/tree/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata
 [guild]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/Guild.java
 [nested]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/NestedRefTest.java
 [multi]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/MultiBackendRefExampleTest.java
-[spec]: https://github.com/EverNife/EveryDatabase/blob/master/specs/SPEC_refs_and_managers.md

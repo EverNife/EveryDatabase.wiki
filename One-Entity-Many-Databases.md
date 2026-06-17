@@ -3,7 +3,7 @@
 **What this page covers:** the flagship payoff of the manager module — a single root entity whose
 references fan out across **heterogeneous databases** and **heterogeneous key types**, each resolved
 through its own manager, with the root neither knowing nor caring where each piece lives. Then the
-mirror image: two independent `RefRegistry` "worlds" that register managers for the **same** types on
+mirror image: two independent `RefRegistry` registries that register managers for the **same** types on
 **different** backends and never collide. Both are runnable end-to-end in
 [`MultiBackendRefExampleTest`][multi]. This expands the ⭐ section of [[Caching & References]].
 
@@ -59,24 +59,24 @@ public record Id(String token) {}                   // Session.Id  — wrapper
 
 Make **one** `RefRegistry` for this context and create one manager per entity type — each pointed at
 its own `Storage`, all registered in the same registry. Every descriptor uses
-`world.codec(Type.class)` so the root's refs bind to `world` when it's read back:
+`refRegistry.codec(Type.class)` so the root's refs bind to `refRegistry` when it's read back:
 
 ```java
-RefRegistry world = new RefRegistry();
+RefRegistry refRegistry = new RefRegistry();
 
-// each descriptor's codec is world.codec(...), so refs read back bind to 'world'
+// each descriptor's codec is refRegistry.codec(...), so refs read back bind to 'refRegistry'
 CachingManager<UUID, PlayerProfile> profiles =
-        world.manager(profileDesc, mariadb,  CachePolicy.always());
+        refRegistry.manager(profileDesc, mariadb,  CachePolicy.always());
 CachingManager<String, Clan>        clans    =
-        world.manager(clanDesc,    postgres, CachePolicy.always());
+        refRegistry.manager(clanDesc,    postgres, CachePolicy.always());
 CachingManager<Long, Wallet>        wallets  =
-        world.manager(walletDesc,  mongo,    CachePolicy.always());
+        refRegistry.manager(walletDesc,  mongo,    CachePolicy.always());
 CachingManager<Integer, Stats>      stats    =
-        world.manager(statsDesc,   h2,       CachePolicy.always());
+        refRegistry.manager(statsDesc,   h2,       CachePolicy.always());
 CachingManager<Settings.Key, Settings> settings =
-        world.manager(settingsDesc, localFile, CachePolicy.always());
+        refRegistry.manager(settingsDesc, localFile, CachePolicy.always());
 CachingManager<Session.Id, Session> sessions =
-        world.manager(sessionDesc, inMemory, CachePolicy.always());
+        refRegistry.manager(sessionDesc, inMemory, CachePolicy.always());
 ```
 
 A descriptor is the usual core builder, with the ref-aware codec bound to the registry (note the
@@ -86,23 +86,23 @@ key type comes **first** — easy to flip, both are `Class`; see [[Defining Enti
 EntityDescriptor<String, Clan> clanDesc = EntityDescriptor.builder(String.class, Clan.class)
         .collection("clans")
         .keyExtractor(Clan::getTag)
-        .codec(world.codec(Clan.class))      // ref-aware codec bound to 'world'
+        .codec(refRegistry.codec(Clan.class))      // ref-aware codec bound to 'refRegistry'
         .build();
 ```
 
 ### Building the root, then resolving across stores
 
-Build the root with **bound** refs (`world.ref(key, Type.class)`), save it, then resolve each
+Build the root with **bound** refs (`refRegistry.ref(key, Type.class)`), save it, then resolve each
 reference — every one hits a different database:
 
 ```java
 profiles.saveAndCache(new PlayerProfile(
         profileId,
-        world.ref("KNIGHTS", Clan.class),                 // String  -> PostgreSQL
-        world.ref(100_000_001L, Wallet.class),            // Long    -> MongoDB
-        world.ref(7, Stats.class),                        // Integer -> H2
-        world.ref(settingsKey, Settings.class),           // record  -> LocalFile
-        world.ref(sessionId, Session.class)               // record  -> InMemory
+        refRegistry.ref("KNIGHTS", Clan.class),                 // String  -> PostgreSQL
+        refRegistry.ref(100_000_001L, Wallet.class),            // Long    -> MongoDB
+        refRegistry.ref(7, Stats.class),                        // Integer -> H2
+        refRegistry.ref(settingsKey, Settings.class),           // record  -> LocalFile
+        refRegistry.ref(sessionId, Session.class)               // record  -> InMemory
 )).join();
 
 // reload the root (force a decode so its refs are recovered + bound), then fan out:
@@ -125,7 +125,7 @@ independent references in parallel — see [[The Async API]].
 
 ```mermaid
 flowchart TB
-    P["PlayerProfile<br/>(MariaDB)"] --> Rg[world: RefRegistry]
+    P["PlayerProfile<br/>(MariaDB)"] --> Rg[refRegistry: RefRegistry]
     Rg -->|Clan → ClanManager| PG[(PostgreSQL)]
     Rg -->|Wallet → WalletManager| MG[(MongoDB)]
     Rg -->|Stats → StatsManager| H2[(H2)]
@@ -141,12 +141,12 @@ flowchart TB
 
 ---
 
-## Two worlds, the same types, no collision
+## Two registries, the same types, no collision
 
 Now the mirror image. Because there is **no global registry**, two independent contexts (two plugins,
 two authors) can each register a manager for the **same** entity type, backed by **different**
 storages, and never interfere. A `Ref` resolves only against the registry it was bound to — so the
-**same key** resolves to **different data** in different worlds.
+**same key** resolves to **different data** in different registries.
 
 This is straight from `two_subsystems_resolve_the_same_types_through_their_own_registries`. Two roots
 ([`SurvivalProfile`][survival] / `LobbyProfile`) share the `Hero` and `Wallet` types:
@@ -161,7 +161,7 @@ public class SurvivalProfile {
 }
 ```
 
-Each world owns its own registry and its own stores; both register a `Hero` manager and a `Wallet`
+Each registry owns its own stores; both register a `Hero` manager and a `Wallet`
 manager — the *same types*:
 
 ```java
@@ -180,12 +180,12 @@ lobby.manager(walletDesc(lobby),     lobbyWalletDb,  CachePolicy.always());     
 lobby.manager(profDesc(lobby),       lobbyWalletDb,  CachePolicy.always());
 ```
 
-Use the **same** ids in both worlds, deliberately, to prove they don't collide. A `SurvivalProfile`
+Use the **same** ids in both registries, deliberately, to prove they don't collide. A `SurvivalProfile`
 read through `survival.codec(...)` binds its refs to `survival`; a `LobbyProfile` read through
 `lobby.codec(...)` binds to `lobby`:
 
 ```java
-UUID heroId = UUID.randomUUID();          // the SAME id in both worlds
+UUID heroId = UUID.randomUUID();          // the SAME id in both registries
 
 survival.manager(...);  // ... saves a Hero(heroId, "Aragorn the Survivor", level 80)
 lobby.manager(...);     // ... saves a Hero(heroId, "Aragorn in the Lobby",  level 1)
@@ -195,7 +195,7 @@ Hero lobbyHero    = lobbyProfile.getHero().resolve().join().orElseThrow();
 
 survivalHero.getName();   // "Aragorn the Survivor"  (level 80)  — from Survival's H2
 lobbyHero.getName();      // "Aragorn in the Lobby"  (level 1)   — from Lobby's InMemory
-// assertNotSame(survivalHero, lobbyHero) — two worlds, independent instances
+// assertNotSame(survivalHero, lobbyHero) — two registries, independent instances
 ```
 
 The same `Wallet` account number likewise resolves to different balances across different backends
@@ -218,9 +218,9 @@ overwrite the first, and you'd discover the collision only at runtime, in produc
 global default turns a silent last-writer-wins bug into a thing that *can't happen*.
 
 > ⚠️ **Gotcha** — a ref is only as good as its binding. A `PlayerProfile` (or `SurvivalProfile`) must
-> be read through the *right* registry's codec for its refs to resolve in the right world. If you
-> hand-build a root to store and later resolve, build its refs with `thatWorld.ref(...)`, not a bare
-> `Ref.of(...)` — see [[Typed References (Ref)]] → Binding.
+> be read through the *right* registry's codec for its refs to resolve in the right registry. If you
+> hand-build a root to store and later resolve, build its refs with `thatRegistry.ref(...)`, not a bare
+> `Ref.of(key, Type.class, null)` — see [[Typed References (Ref)]] → Binding.
 
 ---
 
@@ -248,9 +248,7 @@ Everything from the rest of the manager docs holds per type, independently:
 - [[Choosing a Backend]] — pick the right store per reference; data-at-rest formats.
 - [[Optimistic Locking]] — which referenced backends enforce versioning.
 - The runnable end-to-end example: [`MultiBackendRefExampleTest`][multi].
-- Design rationale (no global registry, per-context isolation): [`specs/SPEC_refs_and_managers.md`][spec].
 
 [multi]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/MultiBackendRefExampleTest.java
 [profile]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/multibackend/PlayerProfile.java
-[survival]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/twoworlds/SurvivalProfile.java
-[spec]: https://github.com/EverNife/EveryDatabase/blob/master/specs/SPEC_refs_and_managers.md
+[survival]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/tworegistries/SurvivalProfile.java

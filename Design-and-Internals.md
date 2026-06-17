@@ -1,32 +1,32 @@
 # Design & Internals
 
-**What this page covers:** a map of the project's **design-rationale documents** (the `specs/*.md` files) with
-one-line summaries, plus the two cross-cutting **idioms** that explain most of the codebase once you've seen
-them — *capabilities are interfaces, not flags* and *there is no global registry*. This is the page to read
-before changing something that "looks redundant" — it usually isn't. The wiki teaches; the specs justify.
+**What this page covers:** the design rationale behind the load-bearing parts of the library, plus the two
+cross-cutting **idioms** that explain most of the codebase once you've seen them — *capabilities are
+interfaces, not flags* and *there is no global registry*. This is the page to read before changing something
+that "looks redundant" — it usually isn't. The wiki teaches; the Javadoc specifies.
 
-> 📌 **Note** — the **specs** are the canonical home for *why* a design is the way it is (and the hazard
-> analysis behind it). The wiki links to them rather than re-deriving the rationale; the Javadoc owns the
-> exact per-member contract. When the wiki and a spec disagree on intent, the spec wins.
+> 📌 **Note** — this page is the canonical home for *why* a design is the way it is (and the hazard analysis
+> behind it). The Javadoc owns the exact per-member contract; the in-repo READMEs (`README.md`,
+> `manager/README.md`) carry the practical narrative next to the code.
 
 ---
 
-## The spec index
+## The rationale map
 
-The design rationale lives in `specs/` at the repository root. Each file is a self-contained decision record
-for one slice of the library.
+Each slice of the library has a self-contained decision behind it. The rationale lives next to the
+implementation it governs — the project `README.md`, the `manager/README.md` for the refs/caching add-on, and
+the extensive Javadoc — and the highlights are summarised here.
 
-| Spec | Status | What it justifies |
+| Subsystem | Status | Why it's built this way |
 |---|---|---|
-| **`SPEC_refs_and_managers.md`** | Implemented (`manager/`) | The `everydatabase-manager` add-on: why refs and caching are a separate façade module, the three decoupled concerns (serialization / type recovery / resolution), the cell + monotonic-stamp + tombstone model, and the **per-context `RefRegistry`** (no global registry). |
-| **`SPEC_distribution_modules.md`** | Binding | The three distribution flavors (`core` / `standalone` / `libby`): the dependency-scope decisions, the standalone relocation map, the **GPL MySQL-driver exclusion** from the fat jar, the `slf4j` *not-relocated* decision, and why `libby`'s POM excludes core's transitive set. |
-| **`SPEC_storage_logging.md`** | Binding | The logging subsystem: the silent-by-default policy with an **unsuppressible ERROR floor**, the topic/level model, the privacy defaults (counts/durations, never content), the sink-resolution order, and the implementation checklist of which ops emit. |
-| **`SPEC_wiki.md`** | Proposed | This wiki itself: taxonomy, page inventory, the source-of-truth hierarchy (README sells, wiki teaches, specs justify, Javadoc specifies), and the callout/code/language conventions every page follows. |
+| **Refs & managers** (`manager/`, `manager/README.md`) | Implemented | The `everydatabase-manager` add-on: why refs and caching are a separate façade module, the three decoupled concerns (serialization / type recovery / resolution), the cell + monotonic-stamp + tombstone model, and the **per-context `RefRegistry`** (no global registry). |
+| **Distribution modules** (`core/build.gradle`, `standalone/build.gradle`) | Binding | The three distribution flavors (`core` / `standalone` / `libby`): the dependency-scope decisions, the standalone relocation map, the **GPL MySQL-driver exclusion** from the fat jar, the `slf4j` *not-relocated* decision, and why `libby`'s POM excludes core's transitive set. |
+| **Storage logging** (`log/` package) | Binding | The logging subsystem: the silent-by-default policy with an **unsuppressible ERROR floor**, the topic/level model, the privacy defaults (counts/durations, never content), the sink-resolution order, and the implementation checklist of which ops emit. |
+| **This wiki** | Proposed | This wiki itself: taxonomy, page inventory, the source-of-truth hierarchy (README sells, wiki teaches, Javadoc specifies), and the callout/code/language conventions every page follows. |
 
-> 📌 **Note** — `SPEC_refs_and_managers.md` and `SPEC_wiki.md` live in `specs/` today;
-> `SPEC_distribution_modules.md` and `SPEC_storage_logging.md` are the rationale documents the build files and
-> `CLAUDE.md` cite as binding for the flavors and the logging subsystem. Read them next to the implementation
-> they govern (`standalone/build.gradle`, `core/build.gradle`, and the `log/` package).
+> 📌 **Note** — read each rationale next to the implementation it governs: the distribution decisions next to
+> `standalone/build.gradle` and `core/build.gradle`, the logging decisions next to the `log/` package, and the
+> refs/caching rationale next to `manager/README.md`.
 
 ---
 
@@ -83,7 +83,8 @@ lobby.manager(heroDesc,    lobbyStore,    CachePolicy.always());  // Hero -> lob
 > registry per-context turns that silent collision into a thing that *can't happen*: two registries can each
 > own a `Hero` manager on different storages. The registry **vends** what a ref-aware setup needs
 > (`codec(Type.class)`, `manager(...)`, `ref(key, Type.class)`) so you can't half-wire it. A bare
-> `Ref.of(key, type)` is unbound and fails fast on resolve — never resolves against "some default". See
+> `Ref.of(key, type, null)` (the explicit unbound form, with a `null` registry) fails fast on resolve — never
+> resolves against "some default". See
 > [[Caching & References]].
 
 This is the same instinct as Idiom 1: make the failure mode *impossible by construction* rather than something
@@ -106,23 +107,23 @@ A few load-bearing decisions that surprise people reading the source:
 - **The cache cell/stamp/tombstone model** (manager module) makes concurrent writes and reloads safe: writes
   swap the value *in place* under a monotonic stamp so a slow reload can't regress a newer write nor resurrect
   a newer delete. The internals are package-private on purpose — configure via `CacheOptions`/`CachePolicy`,
-  don't reach in. Detailed in `SPEC_refs_and_managers.md`; surfaced in [[Caching Managers]].
+  don't reach in. Detailed in `manager/README.md`; surfaced in [[Caching Managers]].
 - **The dual-target build.** Production code is authored in Java 17 syntax but compiled to **Java 8 bytecode**
   via Jabel (`--release 8`), while the toolchain that runs the *tests* is JDK 25. So production code must stay
   Java-8-*runtime*-safe (no Java 9+ APIs) even though it reads like modern Java — e.g. `StorageExecutors`
   reflects `newVirtualThreadPerTaskExecutor` instead of calling it directly. See [[Building from Source]].
 - **Logging is silent by default with an ERROR floor.** Routine ops emit nothing under the factory default;
   failures always emit, and no configuration can switch that floor off. Privacy is the default: events carry
-  counts/durations/collection names, never entity content. Rationale in `SPEC_storage_logging.md`; usage in
+  counts/durations/collection names, never entity content. Rationale in the `log/` package Javadoc; usage in
   [[Logging & Diagnostics]].
 
 ---
 
 ## The source-of-truth hierarchy
 
-When you're unsure which document to trust, this is the order (from `SPEC_wiki.md`):
+When you're unsure which document to trust, this is the order:
 
-> **README sells and starts · the wiki teaches · the specs justify · the Javadoc specifies.**
+> **README sells and starts · the wiki teaches · the Javadoc specifies.**
 
 A fact lives in exactly **one** canonical place; everywhere else links to it. Version numbers live in the
 version catalog and are surfaced on a single page — [[Dependency Versions & Overrides]] — and never restated
@@ -135,8 +136,8 @@ silently rot.
 
 - [[Architecture Overview]] — the `Storage` / `Repository` / `EntityDescriptor` / `Codec` / `Storages` surface and the capability idiom in context.
 - [[The Async API]] — the `CompletableFuture` model that pervades the whole library.
-- [[Distribution Flavors]] — the flavor/relocation/GPL decisions `SPEC_distribution_modules.md` justifies.
-- [[Logging & Diagnostics]] — the logging subsystem `SPEC_storage_logging.md` justifies.
+- [[Distribution Flavors]] — the flavor/relocation/GPL decisions and their rationale.
+- [[Logging & Diagnostics]] — the logging subsystem and its rationale.
 - [[Caching & References]] — the `everydatabase-manager` add-on and its cell/stamp model.
 - [[Extending the Library]] — the seams that *are* meant to be extended.
-- [[Editing this Wiki]] — the conventions (`SPEC_wiki.md`) every page on this site follows.
+- [[Editing this Wiki]] — the conventions every page on this site follows.

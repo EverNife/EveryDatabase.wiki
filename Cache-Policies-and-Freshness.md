@@ -24,11 +24,11 @@ CacheOptions opts = CacheOptions.builder()
         .maxSize(10_000)                 // 0 = unbounded (CacheOptions.UNBOUNDED)
         .build();
 
-CachingManager<UUID, Guild> guilds = world.manager(GUILDS, storage, opts);
+CachingManager<UUID, Guild> guilds = refRegistry.manager(GUILDS, storage, opts);
 ```
 
 The manager evaluates the policy on every `peek`/`resolve`; the LRU bound is enforced by the store as
-entries are installed. (`world.manager(GUILDS, storage, CachePolicy.always())` is the unbounded
+entries are installed. (`refRegistry.manager(GUILDS, storage, CachePolicy.always())` is the unbounded
 shorthand when you don't need a `maxSize`.)
 
 ---
@@ -173,7 +173,7 @@ When the override isn't known at compile time, derive a ref instead of annotatin
 ```java
 ref.withTtl(Duration.ofMinutes(3));         // == withPolicy(CachePolicy.ttl(...))
 ref.withPolicy(CachePolicy.noCache());      // bypass at runtime
-world.ref(key, Type.class, CachePolicy.ttl(Duration.ofMinutes(3)));   // a bound ref + override
+refRegistry.ref(key, Type.class, CachePolicy.ttl(Duration.ofMinutes(3)));   // a bound ref + override
 ```
 
 ---
@@ -194,8 +194,7 @@ int dropped = guilds.purgeExpired();   // release no-longer-fresh entries; retur
 
 A `SoftReference`-backed value mode (let the GC reclaim under pressure) is intentionally *not*
 provided — `maxSize` + `purgeExpired()` cover memory bounding, and real caches (Guava/Caffeine)
-default to size+time eviction over soft refs for the same reasons. See
-[`specs/SPEC_refs_and_managers.md`][spec].
+default to size+time eviction over soft refs for the same reasons.
 
 ---
 
@@ -218,6 +217,3 @@ default to size+time eviction over soft refs for the same reasons. See
 - [[Caching Managers]] — where the policy is evaluated; `purgeExpired`, `maxSize`, write-through.
 - [[Typed References (Ref)]] — `withPolicy`/`withTtl` and how `@RefPolicy` is read from the field.
 - [[Optimistic Locking]] — the write-side guard that complements read-side freshness.
-- Design rationale (freshness-vs-capacity, the GC note): [`specs/SPEC_refs_and_managers.md`][spec].
-
-[spec]: https://github.com/EverNife/EveryDatabase/blob/master/specs/SPEC_refs_and_managers.md

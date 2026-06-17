@@ -234,11 +234,11 @@ Topics: `LIFECYCLE` `SCHEMA` `INDEX` `MIGRATION` `WRITE` `DELETE` `READ` `QUERY`
 ## Manager add-on (`everydatabase-manager`)
 
 ```java
-RefRegistry world = new RefRegistry();                                  // per-context; no global default
+RefRegistry refRegistry = new RefRegistry();                            // per-context; no global default
 
-JacksonJsonCodec<Guild>      codec   = world.codec(Guild.class);        // ref-aware, bound to 'world'
-CachingManager<UUID, Guild>  guilds  = world.manager(GUILDS, storage, CachePolicy.always());
-Ref<UUID, Guild>             ref     = world.ref(guildId, Guild.class); // bound ref
+JacksonJsonCodec<Guild>      codec   = refRegistry.codec(Guild.class);  // ref-aware, bound to 'refRegistry'
+CachingManager<UUID, Guild>  guilds  = refRegistry.manager(GUILDS, storage, CachePolicy.always());
+Ref<UUID, Guild>             ref     = refRegistry.ref(guildId, Guild.class); // bound ref
 ```
 
 **`Ref<K, V>`** (serializes as its key):
@@ -249,8 +249,8 @@ Ref<UUID, Guild>             ref     = world.ref(guildId, Guild.class); // bound
 | `ref.resolve()` | no | on miss | `CompletableFuture<Optional<V>>` |
 | `ref.join()` | yes | on cold miss | `V` or `null` |
 
-Build: `Ref.of(key, type)` (unbound — store-only), `Ref.of(key, type, registry)` /
-`world.ref(key, type)` (bound), `Ref.empty(type)`. Derive: `ref.withTtl(Duration)`,
+Build: `Ref.of(key, type, null)` (unbound — store-only), `Ref.of(key, type, registry)` /
+`refRegistry.ref(key, type)` (bound), `Ref.empty(type)`. Derive: `ref.withTtl(Duration)`,
 `ref.withPolicy(CachePolicy)`, `ref.withRegistry(RefRegistry)`.
 
 **`CachingManager<K, V>`**: `resolve(key)` · `peek(key)` · `getAll(keys)` (N+1 antidote) · `preloadAll()`
@@ -261,8 +261,8 @@ Build: `Ref.of(key, type)` (unbound — store-only), `Ref.of(key, type, registry
 per-ref overridable) — `CacheOptions.builder().policy(...).maxSize(n).build()` (LRU, store-level).
 `@RefPolicy(ttlSeconds = …, noCache = …)` per field.
 
-> ⚠️ **Gotcha** — a bare `Ref.of(key, type)` is **unbound**: fine to store (writes just the key), but
-> `resolve()`/`peek()` fail fast until bound to a registry. See [[Caching & References]].
+> ⚠️ **Gotcha** — a bare `Ref.of(key, type, null)` is **unbound**: fine to store (writes just the key),
+> but `resolve()`/`peek()` fail fast until bound to a registry. See [[Caching & References]].
 
 ---
 

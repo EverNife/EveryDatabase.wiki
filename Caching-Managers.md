@@ -20,16 +20,16 @@ import br.com.finalcraft.everydatabase.manager.CachingManager;
 import br.com.finalcraft.everydatabase.manager.RefRegistry;
 import br.com.finalcraft.everydatabase.manager.cache.CachePolicy;
 
-RefRegistry world = new RefRegistry();
+RefRegistry refRegistry = new RefRegistry();
 
 EntityDescriptor<UUID, Guild> GUILDS = EntityDescriptor.builder(UUID.class, Guild.class)
         .collection("guilds")
         .keyExtractor(Guild::getId)
-        .codec(world.codec(Guild.class))     // ref-aware codec bound to 'world'
+        .codec(refRegistry.codec(Guild.class))     // ref-aware codec bound to 'refRegistry'
         .build();
 
 // Create + register the manager in one call:
-CachingManager<UUID, Guild> guilds = world.manager(GUILDS, storage, CachePolicy.always());
+CachingManager<UUID, Guild> guilds = refRegistry.manager(GUILDS, storage, CachePolicy.always());
 
 Optional<Guild> hot = guilds.peek(guildId);                       // sync, cache-only
 guilds.resolve(guildId).thenAccept(opt -> render(opt));           // async, load-on-miss + cache
@@ -70,9 +70,9 @@ public class CachingManager<K, V> implements RefResolver<K, V> {
 
 ```java
 CachingManager<UUID, Guild> guilds =
-        world.manager(GUILDS, storage, CachePolicy.always());                    // unbounded
+        refRegistry.manager(GUILDS, storage, CachePolicy.always());                    // unbounded
 CachingManager<UUID, Guild> bounded =
-        world.manager(GUILDS, storage, CacheOptions.builder()
+        refRegistry.manager(GUILDS, storage, CacheOptions.builder()
                 .policy(CachePolicy.always())
                 .maxSize(1000)
                 .build());                                                       // bounded LRU
@@ -91,7 +91,7 @@ public final class GuildManager extends CachingManager<UUID, Guild> {
     }
 }
 
-GuildManager guilds = new GuildManager(storage, world);   // registered in 'world'
+GuildManager guilds = new GuildManager(storage, refRegistry);   // registered in 'refRegistry'
 ```
 
 Both paths are equivalent — pick whichever reads better. Freshness (`CachePolicy`) vs capacity
@@ -201,8 +201,7 @@ cache-bypassing read; see [[Indexing & Queries]] and [[CRUD Operations]].
 
 ## The identity map: cells, stamps, and tombstones
 
-This is the model that makes concurrent reads and writes safe. The detail lives in
-[`specs/SPEC_refs_and_managers.md`][spec]; the working mental model:
+This is the model that makes concurrent reads and writes safe. The working mental model:
 
 - **Cell.** Each key maps to a stable `CacheEntry` *cell* for its cache lifetime. A `Ref` memoizes
   this cell (see [[Typed References (Ref)]]). What is stable is the **cell**, not necessarily the
@@ -258,6 +257,3 @@ stamp-ordered, but the value is shared mutable state and freshness is bounded:
 - [[Optimistic Locking]] — the conflict → auto-evict interaction on `saveAndCache`.
 - [[CRUD Operations]] · [[Indexing & Queries]] — the uncached `repository()` surface.
 - [[The Async API]] — the `CompletableFuture` model behind every method here.
-- Design rationale & the cell/stamp/tombstone model: [`specs/SPEC_refs_and_managers.md`][spec].
-
-[spec]: https://github.com/EverNife/EveryDatabase/blob/master/specs/SPEC_refs_and_managers.md

@@ -26,10 +26,10 @@ public class Player {
     private Ref<UUID, Guild> guild;     // -> "guild":"<uuid>" in the stored JSON
 }
 
-RefRegistry world = new RefRegistry();   // a registry owns your refs (see Caching & References)
-// ... world.manager(GUILDS, storage, CachePolicy.always()) registers the Guild manager ...
+RefRegistry refRegistry = new RefRegistry();   // a registry owns your refs (see Caching & References)
+// ... refRegistry.manager(GUILDS, storage, CachePolicy.always()) registers the Guild manager ...
 
-Player p = playerRepo.find(playerId).join().orElseThrow();  // codec = world.codec(Player.class)
+Player p = playerRepo.find(playerId).join().orElseThrow();  // codec = refRegistry.codec(Player.class)
 Optional<Guild> hot = p.getGuild().peek();                  // sync, cache-only
 p.getGuild().resolve().thenAccept(opt -> render(opt));      // async, load-on-miss
 ```
@@ -65,8 +65,8 @@ The Jackson glue is two small classes (`jackson.RefSerializer` / `jackson.RefDes
 > plain key round-trips back into a `Ref` when the field type changes.
 
 To read entities that contain `Ref` fields, attach a **ref-aware codec** from your registry —
-`world.codec(Type.class)` — instead of a plain `JacksonJsonCodec`. That codec registers the
-`RefModule` bound to `world`, which is also what establishes the [binding](#binding-which-registry-a-ref-resolves-against)
+`refRegistry.codec(Type.class)` — instead of a plain `JacksonJsonCodec`. That codec registers the
+`RefModule` bound to `refRegistry`, which is also what establishes the [binding](#binding-which-registry-a-ref-resolves-against)
 below. See [[Codecs]] for why this seam lives in the manager module rather than in core.
 
 ---
@@ -154,24 +154,24 @@ doesn't:
 
 | How you got the `Ref` | Bound to | Resolvable? |
 |---|---|---|
-| Deserialized via `world.codec(Type.class)` | `world` (set by the codec) | yes |
-| `world.ref(key, Type.class)` | `world` | yes |
-| `Ref.of(key, Type.class, world)` | `world` | yes |
-| `Ref.of(key, Type.class)` (no registry) | nothing — **unbound** | no — fails fast |
+| Deserialized via `refRegistry.codec(Type.class)` | `refRegistry` (set by the codec) | yes |
+| `refRegistry.ref(key, Type.class)` | `refRegistry` | yes |
+| `Ref.of(key, Type.class, refRegistry)` | `refRegistry` | yes |
+| `Ref.of(key, Type.class, null)` (no registry) | nothing — **unbound** | no — fails fast |
 
 ```java
 // Bound — resolvable:
-Ref<UUID, Guild> bound = world.ref(guildId, Guild.class);    // or Ref.of(guildId, Guild.class, world)
+Ref<UUID, Guild> bound = refRegistry.ref(guildId, Guild.class);  // or Ref.of(guildId, Guild.class, refRegistry)
 bound.resolve().thenAccept(opt -> ...);
 
 // Unbound — fine to STORE, but resolving fails fast:
-Ref<UUID, Guild> bare = Ref.of(guildId, Guild.class);
+Ref<UUID, Guild> bare = Ref.of(guildId, Guild.class, null);   // explicit null registry = unbound
 player.setGuild(bare);                  // OK: serializes as just the key
 playerRepo.save(player).join();         // OK
 bare.peek();                            // throws IllegalStateException ("not bound to a RefRegistry")
 ```
 
-A **bare** `Ref.of(key, type)` is perfectly fine to build and store — only the key is written, so it
+A **bare** `Ref.of(key, type, null)` is perfectly fine to build and store — only the key is written, so it
 saves exactly like a bound ref. The catch is purely on *resolution*: an unbound `Ref` has no
 registry to ask. The two failure modes are deliberately different to match [[The Async API]]:
 
@@ -185,8 +185,8 @@ RefResolver registered for …"* (bound, but the type's manager hasn't been crea
 
 > ⚠️ **Gotcha** — a `Ref` can only resolve **after** (a) it is bound to a registry, *and* (b) that
 > registry has a manager for its type. Create your managers at startup, before any code resolves a
-> ref. A profile loaded through `world.codec(...)` binds its refs to `world` automatically — but if
-> you hand-build a `Ref.of(key, type)` to store *and later resolve*, bind it (`world.ref(...)`).
+> ref. A profile loaded through `refRegistry.codec(...)` binds its refs to `refRegistry` automatically — but if
+> you hand-build a `Ref.of(key, type, null)` to store *and later resolve*, bind it (`refRegistry.ref(...)`).
 
 ### Binding is runtime wiring, not identity
 
@@ -202,9 +202,9 @@ registry each is bound to.
 `Ref` is immutable; the `with*` methods return copies:
 
 ```java
-Ref<UUID, Guild> a = Ref.of(guildId, Guild.class);
+Ref<UUID, Guild> a = Ref.of(guildId, Guild.class, null);
 
-Ref<UUID, Guild> bound  = a.withRegistry(world);                      // now resolvable against 'world'
+Ref<UUID, Guild> bound  = a.withRegistry(refRegistry);               // now resolvable against 'refRegistry'
 Ref<UUID, Guild> ttld   = bound.withTtl(Duration.ofMinutes(3));       // a 3-minute freshness override
 Ref<UUID, Guild> bypass = bound.withPolicy(CachePolicy.noCache());    // always hit the backend
 ```
@@ -223,7 +223,7 @@ in [[Cache Policies & Freshness]].
 ## Factory cheat sheet
 
 ```java
-Ref.of(key, Type.class)             // unbound; store-only (resolve fails fast)
+Ref.of(key, Type.class, null)       // unbound; store-only (resolve fails fast)
 Ref.of(key, Type.class, registry)   // bound; resolvable
 Ref.empty(Type.class)               // unbound empty (points at nothing)
 Ref.empty(Type.class, registry)     // bound empty
@@ -241,6 +241,3 @@ registry.ref(key, Type.class, policyOverride)  // bound + per-ref freshness over
 - [[One Entity, Many Databases]] — refs fanning out across heterogeneous backends and key types.
 - [[Codecs]] — why the ref-aware codec lives in the manager module (`RefCodecs`).
 - [[The Async API]] — the `CompletableFuture` model behind `resolve()` and the failed-future contract.
-- Design rationale & the cell/stamp model: [`specs/SPEC_refs_and_managers.md`][spec].
-
-[spec]: https://github.com/EverNife/EveryDatabase/blob/master/specs/SPEC_refs_and_managers.md

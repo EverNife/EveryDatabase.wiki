@@ -93,8 +93,8 @@ reference *is not a cache*. → [[Typed References (Ref)]]
 ### Bound / unbound ref
 
 A `Ref` is **bound** when it carries a `RefRegistry` (set by the reading codec, or via
-`world.ref(key, type)` / `Ref.of(key, type, world)`) — only then can it resolve. A bare
-`Ref.of(key, type)` is **unbound**: fine to store (it writes just the key), but `resolve()` returns a
+`refRegistry.ref(key, type)` / `Ref.of(key, type, refRegistry)`) — only then can it resolve. A
+`Ref.of(key, type, null)` is **unbound**: fine to store (it writes just the key), but `resolve()` returns a
 failed future and `peek()` throws. → [[Caching & References]]
 
 ### `CachingManager<K, V>`

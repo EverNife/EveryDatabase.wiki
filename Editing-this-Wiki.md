@@ -23,8 +23,8 @@ That push goes to the **wiki repository**, not to the main project. The two are 
 separately — see below.
 
 > 📌 **Note** — page conventions (page shape, the four callout markers, code rules, English-only) are
-> **not** restated here. They live in the spec and you should follow them: `specs/SPEC_wiki.md` (§4).
-> [[Caching & References]] is the gold-standard example page to imitate for voice and depth.
+> summarised below — follow them. [[Caching & References]] is the gold-standard example page to imitate for
+> voice and depth.
 
 ---
 
@@ -98,7 +98,7 @@ When you add a new page, two things must travel with it:
 
 > 💡 **Tip** — wiki-internal links use `[[Page Title]]` (or `[[Custom text|Page Title]]`). The title
 > must match the page's filename (hyphenation handled by GitHub). Link liberally — cross-linking is the
-> spine of this wiki (`specs/SPEC_wiki.md` §6).
+> spine of this wiki.
 
 ---
 
@@ -123,14 +123,12 @@ git commit -m "Bump wiki submodule"
 
 ## Conventions, in one place
 
-Don't reinvent the page style. The authoritative conventions are:
+Don't reinvent the page style. The authoritative example is:
 
-- **`specs/SPEC_wiki.md`** — §4 (page shape, the four callout markers, code rules, English-only), §5
-  (the page inventory), §6 (the cross-linking map). Read it before adding or restructuring pages.
 - **[[Caching & References]]** — the flagship worked example; match its voice, callout use, and
   See-also block.
 
-Quick reminders the spec expands on:
+The conventions in brief:
 
 - **Page shape:** a one-line "what this page covers", then the smallest runnable example, then concept
   expansion with focused snippets, gotchas inline, and a `## See also` block of `[[links]]`.
@@ -147,4 +145,3 @@ Quick reminders the spec expands on:
 - [[Building from Source]] — the build the wiki documents.
 - [[Running the Tests]] · [[Project Layout]] — the sibling Contributing pages.
 - [[Dependency Versions & Overrides]] — the single home for version numbers.
-- Conventions & page inventory: `specs/SPEC_wiki.md`.

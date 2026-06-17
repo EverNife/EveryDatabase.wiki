@@ -132,12 +132,12 @@ The idiomatic path is **`RefRegistry.codec(Type.class)`**, which returns a `Jack
 already has the ref module bound to that registry:
 
 ```java
-RefRegistry world = new RefRegistry();
+RefRegistry refRegistry = new RefRegistry();
 
 EntityDescriptor<UUID, Player> PLAYERS = EntityDescriptor.builder(UUID.class, Player.class)
         .collection("players")
         .keyExtractor(Player::getUuid)
-        .codec(world.codec(Player.class))      // ref-aware codec bound to 'world'
+        .codec(refRegistry.codec(Player.class))      // ref-aware codec bound to 'refRegistry'
         .build();
 ```
 
@@ -152,16 +152,17 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 // (a) register the module onto an existing mapper:
 ObjectMapper mine = new ObjectMapper()
         .registerModule(myDomainModule)
-        .registerModule(new RefModule(world));     // <- binds Refs read by this mapper to 'world'
+        .registerModule(new RefModule(refRegistry));     // <- binds Refs read by this mapper to 'refRegistry'
 
 Codec<Player> codec = new JacksonJsonCodec<>(Player.class, mine);
 
 // (b) or let RefCodecs build a fresh bound mapper for you:
-ObjectMapper bound = RefCodecs.newMapper(world);
+ObjectMapper bound = RefCodecs.newMapper(refRegistry);
 ```
 
 > ⚠️ **Gotcha** — a `Ref` read through a codec is **bound** to that codec's registry. A bare
-> `Ref.of(key, type)` (no registry) is *unbound*: fine to store (it serializes as just the key) but
+> `Ref.of(key, type, null)` (the explicit way to make an *unbound* ref, with a `null` registry) is fine to
+> store (it serializes as just the key) but
 > `resolve()`/`peek()` fail fast. If you build a custom mapper and forget the `RefModule`, your refs round-trip
 > as unbound and won't resolve. See [[Caching & References]].
 

@@ -137,26 +137,27 @@ is **not** transactional at all.
 
 ---
 
-## 10. A bare `Ref.of(key, type)` is unbound and fails fast
+## 10. A bare `Ref.of(key, type, null)` is unbound and fails fast
 
-In the manager module, a `Ref` resolves only against the `RefRegistry` it is **bound** to. A bare
-`Ref.of(key, type)` is **unbound**: perfectly fine to put on an entity and save (it serializes as just
-the key), but calling `resolve()` returns a *failed future* and `peek()` throws `IllegalStateException`.
+In the manager module, a `Ref` resolves only against the `RefRegistry` it is **bound** to. The explicit
+way to make an unbound ref is `Ref.of(key, type, null)`: perfectly fine to put on an entity and save (it
+serializes as just the key), but calling `resolve()` returns a *failed future* and `peek()` throws
+`IllegalStateException`.
 
 ```java
-Ref.of(id, Guild.class).resolve();              // ⚠️ failed future: "not bound to a RefRegistry"
-world.ref(id, Guild.class).resolve();           // ✅ bound
-Ref.of(id, Guild.class, world).resolve();       // ✅ bound
+Ref.of(id, Guild.class, null).resolve();        // ⚠️ failed future: "not bound to a RefRegistry"
+refRegistry.ref(id, Guild.class).resolve();     // ✅ bound
+Ref.of(id, Guild.class, refRegistry).resolve(); // ✅ bound
 ```
 
-Refs read back through a `world.codec(...)` codec are bound automatically. → [[Caching & References]]
+Refs read back through a `refRegistry.codec(...)` codec are bound automatically. → [[Caching & References]]
 
 ---
 
 ## 11. There is no global `RefRegistry`
 
 The manager module dropped the process-wide static registry on purpose. Each context (`new
-RefRegistry()`) is its own world, and managers self-register into the registry you pass them. This is
+RefRegistry()`) is its own registry, and managers self-register into the registry you pass them. This is
 what lets two subsystems register a manager for the **same** entity type on **different** storages
 without colliding — but it means you must wire your codecs and managers through *your* registry.
 Resolving a ref whose type has no manager **in that registry** fails fast ("No RefResolver registered").
