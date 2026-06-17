@@ -16,7 +16,6 @@ library into an ORM.
 ```java
 import br.com.finalcraft.everydatabase.manager.*;
 import br.com.finalcraft.everydatabase.manager.cache.CachePolicy;
-import br.com.finalcraft.everydatabase.manager.jackson.RefCodecs;
 import lombok.*;
 
 // 1. An entity that references another by a typed Ref — stored as just the key on disk.
@@ -26,24 +25,26 @@ public class Player {
     private Ref<UUID, Guild> guild;        // -> "guild":"<uuid>" in the stored JSON
 }
 
-// 2. A manager per entity type. It self-registers, so any Ref<?, Guild> resolves through it.
+// 2. A RefRegistry owns your refs. It vends the ref-aware codec and the manager, so any
+//    Ref<?, Guild> read through this registry resolves through this registry's Guild manager.
+RefRegistry world = new RefRegistry();
+
 EntityDescriptor<UUID, Guild> GUILDS = EntityDescriptor.builder(UUID.class, Guild.class)
         .collection("guilds")
         .keyExtractor(Guild::getId)
-        .codec(RefCodecs.json(Guild.class))     // ref-aware Jackson codec
+        .codec(world.codec(Guild.class))        // ref-aware codec bound to 'world'
         .build();
 
-CachingManager<UUID, Guild> guilds =
-        new CachingManager<>(GUILDS, storage, CachePolicy.always());
+CachingManager<UUID, Guild> guilds = world.manager(GUILDS, storage, CachePolicy.always());
 
 // 3. Resolve a reference — it goes through the Guild manager (its cache, its backend).
-Player p = playerRepo.find(playerId).join().orElseThrow();
+Player p = playerRepo.find(playerId).join().orElseThrow();  // playerRepo's codec = world.codec(Player.class)
 Optional<Guild> hot  = p.getGuild().peek();                 // synchronous, cache-only (hot path)
 p.getGuild().resolve().thenAccept(opt -> render(opt));      // async: cache hit, or load-and-cache
 ```
 
 `peek()` never does I/O; `resolve()` loads on a miss. The `Player` neither knows nor cares where
-its `Guild` lives or how it's cached.
+its `Guild` lives or how it's cached — only that its reference was read through `world`.
 
 > See it end-to-end in the tests: [`ManagerIntegrationTest`][it] and the entities under
 > [`manager/.../testdata`][td].
@@ -68,16 +69,18 @@ This is the whole design, and keeping the two apart is what makes it composable:
 |---|---|---|
 | **The pointer** | `Ref<K, V>` | a typed handle that serializes as *just its key* |
 | **The cache** | `CachingManager<K, V>` | an in-memory identity map (one live instance per key) |
-| **The wiring** | `Refs` registry | `entity type → its manager`, so a `Ref` finds its cache |
+| **The wiring** | `RefRegistry` | `entity type → its manager`, **per context** — the registry a `Ref` is bound to |
 
-A `Ref` holds no entity and no cache — only a key and the target type. When you resolve it, it looks
-up the entity type's manager in the process-wide `Refs` registry and asks *that* manager (its cache,
-its backend, its policy). The `Ref*` and `Cache*` naming families stay separate on purpose.
+A `Ref` holds no entity and no cache — only a key, the target type, and the `RefRegistry` it is bound
+to. When you resolve it, it looks up the entity type's manager **in that registry** and asks *that*
+manager (its cache, its backend, its policy). There is no global registry: each context owns its own
+(see [Multiple registries](#multiple-registries--one-type-many-worlds) below). The `Ref*` and
+`Cache*` naming families stay separate on purpose.
 
 ```mermaid
 flowchart LR
-    P["Player<br/>(in MariaDB)"] -->|"holds Ref&lt;UUID,Guild&gt;<br/>= just a key"| R(Ref)
-    R -->|"looks up type in"| Reg[Refs registry]
+    P["Player<br/>(in MariaDB)"] -->|"holds Ref&lt;UUID,Guild&gt;<br/>= just a key, bound to 'world'"| R(Ref)
+    R -->|"looks up type in"| Reg[world: RefRegistry]
     Reg -->|"Guild → GuildManager"| M[CachingManager]
     M -->|hit| C[(identity-map cache)]
     M -->|miss → load| B[(Guild backend)]
@@ -85,20 +88,33 @@ flowchart LR
 
 ---
 
-## Step 1 — a ref-aware codec
+## Step 0 — a registry
 
-A `Ref` field needs Jackson to write it as its key and recover the target type on read. Wrap any
-entity that *contains* `Ref` fields with `RefCodecs.json(Type.class)` instead of a plain
-`JacksonJsonCodec`:
+Everything hangs off a `RefRegistry`. Make one per context (a plugin, a subsystem) at startup — it
+*vends* the ref-aware codecs and the managers, so you can't half-wire it:
 
 ```java
-.codec(RefCodecs.json(Guild.class))     // registers the RefModule on the mapper
+RefRegistry world = new RefRegistry();
 ```
 
-> 📌 **Note** — only entities that *hold* `Ref` fields need `RefCodecs`. A leaf entity with no refs
-> can use a plain `JacksonJsonCodec`. `:core` can't depend on `:manager`, which is exactly why this
-> ref-aware codec lives in the manager module rather than being baked into core's codecs. See
-> [[Codecs]].
+> 📌 **Note** — there is **no global registry**, on purpose. A shared static default would let two
+> plugins register a manager for the same type and silently collide (last-writer-wins). Owning your
+> registry makes that impossible. For a single-plugin app, one registry is all you need.
+
+## Step 1 — a ref-aware codec
+
+A `Ref` field needs Jackson to write it as its key and recover the target type on read. Use
+`world.codec(Type.class)` (a bound, ref-aware codec) instead of a plain `JacksonJsonCodec` on any
+entity that *contains* `Ref` fields:
+
+```java
+.codec(world.codec(Guild.class))        // ref-aware codec bound to 'world'
+```
+
+> 📌 **Note** — only entities that *hold* `Ref` fields strictly need the ref-aware codec; a leaf
+> entity with no refs can use a plain `JacksonJsonCodec` (reading it through `world.codec(...)` is
+> harmless too). `:core` can't depend on `:manager`, which is exactly why this ref-aware codec lives
+> in the manager module rather than being baked into core's codecs. See [[Codecs]].
 
 On disk the result is byte-for-byte what storing the raw key would produce — no embedded object, no
 `@JsonIgnore` tricks:
@@ -111,28 +127,30 @@ On disk the result is byte-for-byte what storing the raw key would produce — n
 
 ## Step 2 — one manager per entity type
 
-Create a `CachingManager` per entity type at startup. Construction **self-registers** it in `Refs`
-(keyed by the entity type), so every `Ref<?, ThatType>` resolves through it. Two constructors:
+Create a `CachingManager` per entity type at startup, through the registry. `world.manager(...)`
+creates it **and registers it** in `world`, so every `Ref<?, ThatType>` bound to `world` resolves
+through it:
 
 ```java
-// Convenience: unbounded cache with a default freshness policy.
-CachingManager<UUID, Guild> guilds = new CachingManager<>(GUILDS, storage, CachePolicy.always());
+// Convenience: unbounded cache with a default freshness policy, registered in 'world'.
+CachingManager<UUID, Guild> guilds = world.manager(GUILDS, storage, CachePolicy.always());
 
 // Full control: a domain-named subclass with bounded LRU + default policy.
 public final class GuildManager extends CachingManager<UUID, Guild> {
-    public GuildManager(Storage storage) {
+    public GuildManager(Storage storage, RefRegistry registry) {
         super(GUILDS, storage, CacheOptions.builder()
                 .policy(CachePolicy.always())   // small hot set: keep resident
                 .maxSize(1000)                  // ...but bounded by LRU
-                .build());
+                .build(), registry);            // pass the registry to super(...)
     }
 }
 ```
 
-> ⚠️ **Gotcha** — a `Ref` can only resolve **after** its manager exists. Create your managers during
-> startup, before any code resolves a ref. `resolve()` on an unregistered type returns a *failed
-> future* (never a sync throw); `peek()` on an unregistered, un-memoized type throws
-> `IllegalStateException`. Both messages tell you which type is missing its manager.
+> ⚠️ **Gotcha** — a `Ref` can only resolve **after** its manager exists *and* the ref is bound to a
+> registry. Create your managers during startup, before any code resolves a ref. `resolve()` on an
+> unbound ref or an unregistered type returns a *failed future* (never a sync throw); `peek()` in the
+> same situation throws `IllegalStateException`. The message tells you whether the ref is unbound or
+> the type is missing its manager.
 
 ---
 
@@ -163,9 +181,11 @@ Optional<Guild>              one  = guilds.peek(guildId);        // cache-only
 CompletableFuture<Optional<Guild>> fut = guilds.resolve(guildId); // load on miss
 ```
 
-Build refs programmatically when you need to: `Ref.of(key, Guild.class)`, or
-`Ref.empty(Guild.class)` for "points at nothing" (a JSON `null` round-trips to an empty `Ref`,
-never a bare `null`).
+Build refs programmatically when you need to. To **resolve** a hand-built ref, bind it to a registry
+with `world.ref(key, Guild.class)` (or `Ref.of(key, Guild.class, world)`). A bare
+`Ref.of(key, Guild.class)` is **unbound** — fine to put on an entity and save (only the key is
+written), but resolving it fails fast. `Ref.empty(Guild.class)` means "points at nothing" (a JSON
+`null` round-trips to an empty `Ref`, never a bare `null`).
 
 ---
 
@@ -265,11 +285,11 @@ Nesting falls out for free: **each entity type has its own manager**, with its o
 `Guild` held in memory does **not** drag its `GuildBattleData` in — it only holds the key.
 
 ```java
-new GuildManager(storage).preloadAll().join();                         // guilds resident (always())
-new CachingManager<>(BATTLE, storage, CachePolicy.ttl(ofMinutes(3)));  // battle data lazy, 3-min TTL
+new GuildManager(storage, world).preloadAll().join();                      // guilds resident (always())
+world.manager(BATTLE, storage, CachePolicy.ttl(ofMinutes(3)));             // battle data lazy, 3-min TTL
 
-Guild g = player.getGuild().peek().orElseThrow();                      // memory
-g.getBattleData().resolve().thenAccept(opt -> render(opt));            // backend on cold miss, then TTL'd
+Guild g = player.getGuild().peek().orElseThrow();                          // memory
+g.getBattleData().resolve().thenAccept(opt -> render(opt));               // backend on cold miss, then TTL'd
 ```
 
 `preloadAll()` of guilds does not cascade into battle data; cycles are safe (resolution is lazy);
@@ -298,6 +318,40 @@ public class PlayerProfile {
 Each type gets one manager on its own backend; resolving each reference hits a different database.
 This has its own page — **[[One Entity, Many Databases]]** — and a runnable end-to-end test against
 all six real backends in [`MultiBackendRefExampleTest`][multi].
+
+---
+
+## Multiple registries — one type, many worlds
+
+Because there is **no global registry**, two independent contexts (two plugins, two authors) can each
+register a manager for the **same** entity type, backed by **different** storages, and never collide.
+A `Ref` resolves only against the registry it was bound to (by the codec that read it), so the same
+key resolves to different data in different worlds:
+
+```java
+// Two worlds, each its own registry + its own stores. Both register a Hero manager — same type!
+RefRegistry survival = new RefRegistry();
+RefRegistry lobby    = new RefRegistry();
+survival.manager(heroDesc(survival), survivalStore, CachePolicy.always());   // Hero -> survivalStore
+lobby.manager(heroDesc(lobby),       lobbyStore,    CachePolicy.always());    // Hero -> lobbyStore
+
+// A SurvivalProfile read via survival.codec(...) binds its hero ref to 'survival';
+// a LobbyProfile read via lobby.codec(...) binds its hero ref to 'lobby'.
+survivalProfile.getHero().resolve();   // -> survivalStore's Hero
+lobbyProfile.getHero().resolve();      // -> lobbyStore's Hero (same id, different entity)
+```
+
+This is impossible with a single global `Class → resolver` map: the second `Hero` manager would
+overwrite the first, and you'd only discover it at runtime in production. Dropping the global default
+turns that silent collision into a thing that *can't happen*.
+
+> 🧭 **Decision** — **one registry** for a single-plugin app (make it at startup, pass it to your
+> codecs and managers). **One registry per subsystem** when independent modules each own their refs.
+> Never share a registry across modules that don't trust each other's type usage.
+
+A full two-subsystem example (`SurvivalProfile`/`LobbyProfile` sharing the `Hero` and `Wallet` types
+across separate registries and backends) lives in [`MultiBackendRefExampleTest`][multi]
+(`two_subsystems_resolve_the_same_types_through_their_own_registries`).
 
 ---
 

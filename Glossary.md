@@ -1,0 +1,159 @@
+# Glossary
+
+**What this page covers:** the EveryDatabase vocabulary — the terms that recur across the guide, each
+with a one-paragraph definition and a link to the page that uses it in anger. Skim it when a word on
+another page is unfamiliar.
+
+> 📌 **Note** — definitions are teaching paraphrases. The Javadoc on each type is the precise contract.
+
+---
+
+### Storage
+
+The connection/pool lifecycle owner and the factory for repositories. Exposes `init` / `close` /
+`health` (all idempotent and async) and `repository(EntityDescriptor)`. A backend instance — `SqlStorage`,
+`MongoStorage`, `LocalFileStorage`, etc. — *is* a `Storage`. → [[Architecture Overview]]
+
+### Repository&lt;K, V&gt;
+
+Typed CRUD for one collection: `find` / `findMany` / `save` / `saveAll` / `delete` / `exists` / `count` /
+`all`, plus the index reads `findBy` and `query`. Every method returns a `CompletableFuture`; there are
+no blocking variants. → [[CRUD Operations]]
+
+### Descriptor (`EntityDescriptor<K, V>`)
+
+Immutable metadata that tells a backend how to model an entity: the collection name, the key and entity
+types, the **key extractor**, the **codec**, any **index hints**, and optional version accessors. Built
+with `EntityDescriptor.builder(keyType, type)…build()` — note `keyType` comes first. The same descriptor
+yields the same cached repository object. → [[Defining Entities]]
+
+### Collection
+
+The named bucket one descriptor maps to — a SQL table, a Mongo collection, a LocalFile directory, an
+InMemory map. Its name must match `^[a-zA-Z][a-zA-Z0-9_]*$`, the safe intersection across every backend.
+→ [[Entities, Keys & Collections]]
+
+### Key
+
+The identifier of an entity, persisted by its **`toString()`** (≤ 255 chars) and matched by value
+`equals`/`hashCode`. `UUID`, `String`, `Long`, `Integer`, and `record`s qualify; the default identity
+`Object.toString()` does not. An oversized key is rejected, never truncated. → [[Entities, Keys & Collections]]
+
+### Codec (`Codec<V>`)
+
+The serialization strategy for an entity: `encode`/`decode` to bytes plus `contentType()`,
+`isJsonCodec()`, and `fileExtension()`. `JacksonJsonCodec` (compact by default, `pretty(...)` indented)
+and `JacksonYamlCodec` (LocalFile only) are provided. `isJsonCodec()` is the compatibility seam — SQL,
+Mongo, and InMemory require a JSON codec. → [[Codecs]]
+
+### Capability
+
+An optional feature expressed as an *extra interface* a `Storage` may implement, rather than a boolean
+flag. You check it with `instanceof`. The two are `TransactionalStorage` (`inTransaction(...)`) and
+`SchemaAwareStorage` (`register(...).migrate()`). "Capabilities are interfaces, not flags" is the central
+design idiom. → [[Architecture Overview]]
+
+### Index hint (`IndexHint`) / `@Indexed`
+
+A declaration that a field should be a secondary index, so `findBy`/`query` can use it. Declared either
+with factories (`IndexHint.string` / `integer` / `bigInt` / `decimal` / `bool` / `timestamp`) or with
+`@Indexed` on the field. Querying an *undeclared* field throws on every backend. → [[Indexing & Queries]]
+
+### Optimistic lock
+
+An opt-in concurrency guard: a `long`/`Long` version field that starts at `0` and increments per update;
+a save only succeeds if the stored version matches. A mismatch throws `OptimisticLockException`. Declared
+with `@OptimisticLock`, `.versioned()`, or `.version(getter, setter)`. Enforced by MySQL/MariaDB,
+PostgreSQL, and Mongo; H2/LocalFile/InMemory don't enforce it. → [[Optimistic Locking]]
+
+### Migration
+
+A forward-only schema change applied exactly once, in version order. Backends that implement
+`SchemaAwareStorage` record applied versions in a reserved `_schema_migrations` table/collection/file.
+Base classes: `SqlMigration`, `MongoMigration`, `LocalFileMigration`. → [[Schema Migrations]]
+
+---
+
+## Manager-module terms (`everydatabase-manager`)
+
+### `RefRegistry`
+
+A **per-context** registry mapping each entity type to its manager (`RefResolver`). There is **no global
+default** — each plugin/subsystem makes its own (`new RefRegistry()`). It *vends* the ref-aware
+`codec(type)`, the `manager(...)`, and bound `ref(...)`. A `Ref` resolves only against the registry it's
+bound to, so two registries can register a manager for the *same* type without colliding. → [[Caching & References]]
+
+### `Ref<K, V>` (reference)
+
+A typed pointer to an entity in another collection that **serializes as just its key**. Resolution is
+explicit: `peek()` (sync, cache-only), `resolve()` (async, load-on-miss), `join()` (blocking
+convenience). After the first resolve a `Ref` memoizes the live cell, so later reads are lock-free. A
+reference *is not a cache*. → [[Typed References (Ref)]]
+
+### Bound / unbound ref
+
+A `Ref` is **bound** when it carries a `RefRegistry` (set by the reading codec, or via
+`world.ref(key, type)` / `Ref.of(key, type, world)`) — only then can it resolve. A bare
+`Ref.of(key, type)` is **unbound**: fine to store (it writes just the key), but `resolve()` returns a
+failed future and `peek()` throws. → [[Caching & References]]
+
+### `CachingManager<K, V>`
+
+A cache-backed façade over one `Repository`, owning an **identity map** (one live instance per key) and
+acting as a `RefResolver`. Methods include `resolve`/`peek`, `getAll` (the N+1 antidote), `preloadAll`,
+`saveAndCache`, `deleteAndEvict`, the invalidation knobs, and `repository()` for the uncached backend.
+Registered in a `RefRegistry`. → [[Caching Managers]]
+
+### Identity map
+
+The manager's guarantee that one key maps to one live instance for that instance's lifetime — every
+resolve of the same key hands back the *same* object, so an in-place update is visible to all holders.
+This is distinct from the core's stateless repositories, where each `find` returns a fresh instance. →
+[[Caching Managers]]
+
+### Cell (`CacheEntry`)
+
+The stable per-key slot inside a manager's cache. Its value is swapped **in place** on each write/reload,
+so a memoized `Ref` always observes the latest value without re-consulting the store. A cell is **live**
+(holds a value), a **tombstone** (after a delete), or **evicted** (removed from the store). →
+[[Caching & References]]
+
+### Stamp
+
+A monotonic number attached to each cell publication. Writes and reloads are ordered by stamp, so a
+slower in-flight reload can neither overwrite a newer `saveAndCache` nor resurrect a newer
+`deleteAndEvict`. The stamp is what makes concurrent cache updates safe. → [[Caching & References]]
+
+### Tombstone
+
+The marker a deleted key leaves in the cache (`deleteAndEvict`), stamp-ordered, so a racy in-flight
+reload can't re-install the now-deleted entity. It's cleared by a later re-save (resurrect),
+`purgeExpired()`, or LRU eviction. `cachedSize()` counts live cells only, not tombstones. → [[Caching & References]]
+
+### `CachePolicy` / `CacheOptions` / `@RefPolicy`
+
+**Freshness** is a `CachePolicy` (`always()` / `ttl(Duration)` / `noCache()`), evaluated per read and
+per-reference overridable. **Capacity** is `CacheOptions.maxSize` (LRU eviction), a store-level property
+that can't be set per reference. `@RefPolicy(ttlSeconds = …, noCache = …)` overrides freshness on a single
+`Ref` field. → [[Cache Policies & Freshness]]
+
+---
+
+## Distribution terms
+
+### Flavor
+
+One of the three packagings of the same code/API: **`everydatabase-core`** (recommended; full deps as
+normal POM dependencies), **`everydatabase-standalone`** (fat jar, deps shaded + relocated under
+`br.com.finalcraft.everydatabase.libs.*`, MySQL driver not bundled), **`everydatabase-libby`** (runtime
+download via Libby). The **`everydatabase-manager`** add-on is a *feature module*, not a flavor. →
+[[Distribution Flavors]]
+
+---
+
+## See also
+
+- [[API Cheat Sheet]] — the surface these terms name, in one screen.
+- [[Architecture Overview]] — how Storage / Repository / Descriptor / Codec / capability fit together.
+- [[Caching & References]] — the manager module that introduces ref / cell / stamp / tombstone.
+- [[Gotchas & Pitfalls]] · [[FAQ / Troubleshooting]].

@@ -1,0 +1,235 @@
+# Local Files
+
+**What this page covers:** opening the local-file backend with `Storages.createLocalFile`, the two
+`LocalFileConfig` constructors (a base directory, optionally pretty-print + periodic fsync), the
+**one-file-per-entity** on-disk layout, the fact that this is the **only backend that accepts a
+non-JSON (YAML) codec**, how queries work as a **correct-but-slow full scan** (no real index, yet
+still validating index declarations), crash-safe **atomic writes**, and the two things it *can't*
+do — **no transactions**, no index acceleration.
+
+> 📌 **Note** — switching to local files is a one-line change at construction. From
+> `storage.repository(...)` onward your code is identical to every other backend. See
+> [[Choosing a Backend]] for the full capability matrix.
+
+---
+
+## The 30-second version
+
+```java
+import br.com.finalcraft.everydatabase.*;
+import br.com.finalcraft.everydatabase.codec.JacksonJsonCodec;
+import br.com.finalcraft.everydatabase.modules.localfile.LocalFileConfig;
+
+import java.nio.file.Paths;
+import java.util.Optional;
+import java.util.UUID;
+
+// 1. Describe the entity once — key type FIRST, entity type second.
+EntityDescriptor<UUID, PlayerData> PLAYERS = EntityDescriptor.builder(UUID.class, PlayerData.class)
+        .collection("players")                                 // becomes a sub-directory on disk
+        .keyExtractor(PlayerData::getUuid)
+        .codec(new JacksonJsonCodec<>(PlayerData.class))       // JSON here; YAML also allowed (below)
+        .build();
+
+// 2. Open the backend — just point it at a directory.
+LocalFileStorage storage = Storages.createLocalFile(
+        new LocalFileConfig(Paths.get("data")));
+storage.init().join();                                         // creates the base directory if absent
+
+// 3. Use it — exactly like any other backend.
+Repository<UUID, PlayerData> repo = storage.repository(PLAYERS);
+UUID id = UUID.randomUUID();
+repo.save(new PlayerData(id, "Alice", 100)).join();           // writes data/players/<uuid>.json
+Optional<PlayerData> alice = repo.find(id).join();            // -> Optional[Alice]
+
+storage.close().join();
+```
+
+`createLocalFile` returns the concrete `LocalFileStorage` type. The `PlayerData` entity is the same
+plain Jackson POJO used throughout the wiki ([[Quick Start]]).
+
+> 📌 **Note** — every I/O call returns a `CompletableFuture`. `.join()` is shown for brevity;
+> compose with `thenApply` / `thenCompose` in real code. There are no blocking variants — see
+> [[The Async API]].
+
+---
+
+## Configuration: `LocalFileConfig`
+
+Two constructors. The simple one needs only a base directory:
+
+```java
+import java.nio.file.Paths;
+import java.time.Duration;
+import java.util.Optional;
+
+// Simple — pretty-print enabled, no periodic fsync.
+new LocalFileConfig(Paths.get("data"));
+
+// Full control.
+new LocalFileConfig(
+        Paths.get("data"),
+        false,                                  // prettyPrint: false = compact JSON
+        Optional.of(Duration.ofSeconds(30)));   // fsyncEvery: empty = no periodic fsync
+```
+
+| Argument | Type | Default (simple ctor) | Meaning |
+|---|---|---|---|
+| `baseDirectory` | `Path` | — | root directory; each collection is a sub-directory under it |
+| `prettyPrint` | `boolean` | `true` | `true` = human-readable indented files, `false` = compact |
+| `fsyncEvery` | `Optional<Duration>` | empty | optional periodic fsync interval; empty disables it |
+
+> 💡 **Tip** — `prettyPrint` defaults to `true` here precisely because the point of this backend is
+> files you can read and diff by eye. Set it to `false` only if you care about file size over
+> readability.
+
+---
+
+## On disk: one file per entity
+
+Each collection is a sub-directory of the base directory; each entity is its own file named after
+its key:
+
+```
+data/
+  _schema_migrations.json          # reserved: applied migration versions
+  players/
+    5f1e8400-e29b-41d4-a716-446655440000.json
+    9a2c…-….json
+```
+
+The filename is `key.toString()` plus the codec's file extension (`.json` / `.yml`). Path-separator
+characters in a key (`/`, `\`, `:`) are sanitised to `_` to prevent directory traversal; to keep
+**one file per key** when two distinct keys would sanitise to the same name, a short hash of the
+original key is appended. The key contract is otherwise the same as everywhere — a stable, unique
+`toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections]]. Collection names must
+match `^[a-zA-Z][a-zA-Z0-9_]*$`.
+
+> 📌 **Note** — writes are **crash-safe**. Each save goes to a sibling `.tmp` file and is then moved
+> over the target with `ATOMIC_MOVE` (falling back when the filesystem can't do an atomic move), so
+> a crash mid-write never leaves a truncated entity file — at worst an orphan `.tmp`.
+
+---
+
+## The only backend that accepts YAML
+
+Local files treat the serialized payload as **opaque bytes**, so this is the **one** backend that
+accepts a non-JSON codec. Pair it with `JacksonYamlCodec` to get human-friendly `.yml` files:
+
+```java
+import br.com.finalcraft.everydatabase.codec.JacksonYamlCodec;
+
+EntityDescriptor<UUID, PlayerData> PLAYERS = EntityDescriptor.builder(UUID.class, PlayerData.class)
+        .collection("players")
+        .keyExtractor(PlayerData::getUuid)
+        .codec(new JacksonYamlCodec<>(PlayerData.class))       // -> data/players/<uuid>.yml
+        .build();
+```
+
+```yaml
+# data/players/5f1e8400-….yml
+uuid: "5f1e8400-e29b-41d4-a716-446655440000"
+name: "Alice"
+score: 100
+```
+
+> ⚠️ **Gotcha** — `JacksonYamlCodec` works **here only**. SQL, Mongo, and in-memory require a JSON
+> codec (`codec.isJsonCodec()`) and throw `IllegalArgumentException` from `repository(...)` if given
+> YAML. If you later migrate a YAML local-file store into SQL, change the codec mid-transfer with the
+> two-arg `descriptor(srcDesc, dstDesc)` form — see [[Moving Data Between Backends]] and [[Codecs]].
+
+For JSON, `JacksonJsonCodec.pretty(Type.class)` gives indented, human-readable output (the plain
+`JacksonJsonCodec` is compact). YAML is inherently readable.
+
+---
+
+## Queries: a correct full scan (no real index)
+
+Local files have **no real index**. Queries are answered by a full scan — every entity in the
+collection is read and matched in memory. It's `O(n)` and slow on large collections, but it returns
+the **correct** result, so a query that works here keeps working when you swap to SQL or Mongo.
+
+```java
+repo.findBy("score", 100).join();
+repo.query(Query.range("score", 50, null)).join();   // score >= 50 (full scan, correct result)
+```
+
+Crucially, the backend still **validates index declarations** before scanning:
+
+> ⚠️ **Gotcha** — querying a field that was **not** declared as an `IndexHint` throws
+> `IllegalArgumentException` here too — even though the scan *could* answer it. This is deliberate:
+> it stops a query that works on local files from silently breaking when the storage is swapped for
+> SQL/Mongo (which genuinely require the declaration). Declare the field with
+> `.index(IndexHint.<type>("..."))` or `@Indexed`. See [[Indexing & Queries]].
+
+So declare your queryable fields the same way you would for any backend — the declaration is what
+keeps your data-access code portable, even though local files don't build an actual index from it.
+
+---
+
+## No transactions
+
+`LocalFileStorage` does **not** implement `tx.TransactionalStorage`. There is no `inTransaction`.
+
+> ⚠️ **Gotcha** — individual `save` operations are atomic (the `.tmp` + `ATOMIC_MOVE` write), but
+> there is **no multi-entity transaction** — you can't commit/rollback a group of writes as a unit.
+> If you need ACID across multiple entities, use a SQL backend ([[MySQL & MariaDB]] /
+> [[PostgreSQL]] / [[H2]]) or Mongo with a replica set. See [[Transactions]].
+
+Optimistic locking isn't enforced either (local files and in-memory don't enforce it — see
+[[Optimistic Locking]] and [[Choosing a Backend]]).
+
+---
+
+## Schema migrations *are* supported
+
+Unlike transactions, migrations work. `LocalFileStorage` implements `schema.SchemaAwareStorage`;
+applied versions are tracked in a reserved `_schema_migrations.json` file at the base directory, and
+migrations are **forward-only**. Extend `LocalFileMigration` and override
+`executeOnStorage(LocalFileStorage)`:
+
+```java
+import br.com.finalcraft.everydatabase.modules.localfile.LocalFileMigration;
+
+class V1_Seed extends LocalFileMigration {
+    @Override public String version()     { return "001"; }
+    @Override public String description() { return "seed defaults"; }
+    @Override protected void executeOnStorage(LocalFileStorage storage) {
+        // mutate via repositories obtained from `storage`
+    }
+}
+
+storage.register(new V1_Seed()).migrate().join();
+```
+
+`MigrationContext.getNativeClient(...)` also exposes the `LocalFileStorage` and its base `Path`. See
+[[Schema Migrations]].
+
+---
+
+## When to pick local files
+
+> 🧭 **Decision** — choose **local files** when you want to read, diff, or hand-edit your data, or
+> have no database server at all. One human-readable file per entity (YAML or pretty JSON), durable,
+> zero ops. The trade-offs: **no transactions**, **no real index** (full-scan queries), no
+> optimistic-locking enforcement — fine for small or cold datasets, configuration-like data, and
+> single-server deployments. For large or write-heavy data, or anything needing ACID, prefer a SQL
+> backend or Mongo.
+
+A common pattern: **ship small deployments on local files, let operators flip to MariaDB/Mongo for
+large ones** and move the live data with [[Moving Data Between Backends]] — no code changes, source
+untouched.
+
+---
+
+## See also
+
+- [[Choosing a Backend]] — the capability matrix and data-at-rest formats across all backends.
+- [[Quick Start]] — the minimal describe → open → use → close round-trip.
+- [[The Async API]] — the `CompletableFuture` model every call shares.
+- [[Codecs]] — `JacksonYamlCodec` (local-files-only) vs the JSON-required backends; `pretty` JSON.
+- [[Indexing & Queries]] — why declarations are validated even without a real index.
+- [[Schema Migrations]] — `LocalFileMigration`, `_schema_migrations.json`, forward-only.
+- [[Entities, Keys & Collections]] — the key/collection contract and filename sanitisation.
+- [[Transactions]] — why local files opt out, and the backends that don't.
+- [[Moving Data Between Backends]] — migrate a YAML local-file store into SQL/Mongo (codec change).
