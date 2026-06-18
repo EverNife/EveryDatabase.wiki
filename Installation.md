@@ -1,14 +1,5 @@
 # Installation
 
-**What this page covers:** the Maven repository, the three distribution flavors at a glance,
-pick-one guidance, and a copy-pasteable dependency block. All three flavors expose the **exact same
-API** — they differ only in *how* the dependency set reaches your classpath.
-
-> 📌 **Note** — pick **exactly one** flavor. They all carry the same backend code; mixing two on one
-> classpath only invites duplicate-class headaches.
-
----
-
 ## The smallest thing that works
 
 Add the repository and the **recommended** flavor (`everydatabase-core`), and you're done — every

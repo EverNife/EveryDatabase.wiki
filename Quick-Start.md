@@ -1,14 +1,6 @@
 # Quick Start
 
-**What this page covers:** the minimal end-to-end path — define an entity, describe it once, open a
-backend, save / find / count, and close — followed by a one-line swap to a completely different
-database.
-
-> 📌 **Note** — already added the dependency? Good. If not, do [[Installation]] first.
-
----
-
-## The whole thing, top to bottom
+### Basic Usage
 
 ```java
 import br.com.finalcraft.everydatabase.*;
@@ -19,52 +11,51 @@ import java.util.Optional;
 import java.util.UUID;
 
 // 1. A plain entity — no-arg constructor + accessors so Jackson can (de)serialise it.
-public class PlayerData {
-    private UUID uuid;
-    private String name;
-    private int score;
-
-    public PlayerData() {}                                  // Jackson needs this
-    public PlayerData(UUID uuid, String name, int score) {
-        this.uuid = uuid; this.name = name; this.score = score;
-    }
-    public UUID getUuid()   { return uuid; }
-    public String getName() { return name; }
-    public int getScore()   { return score; }
-    // setters omitted for brevity
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+public class PlayerEntity { // POJO (Plain Old Java Object)
+  private UUID uuid;
+  private String name;
+  private int score;
+  private SomeInnerData innerData; // POJO Another Pojo
 }
 
-// 2. Describe it once. Note the order: KEY type FIRST, ENTITY type second.
-EntityDescriptor<UUID, PlayerData> PLAYERS = EntityDescriptor.builder(UUID.class, PlayerData.class)
-        .collection("players")
-        .keyExtractor(PlayerData::getUuid)
-        .codec(new JacksonJsonCodec<>(PlayerData.class))
-        .build();
+// 2. Create an EntityDescriptor for the Entity.
+EntityDescriptor<UUID, PlayerEntity> PLAYER_DESCRIPTOR = EntityDescriptor.builder(UUID.class, PlayerEntity.class)
+  .collection("player")
+  .keyExtractor(PlayerEntity::getUuid)
+  .codec(new JacksonJsonCodec<>(PlayerEntity.class))
+  .build();
 
-// 3. Pick a backend and open it.
+// 3. Pick a storage backend and open it.
 Storage storage = Storages.createSQL(
-        new SqlConfig("jdbc:mariadb://localhost:3306/mydb", "root", "root"));
+  new SqlConfig(
+    "jdbc:mariadb://localhost:3306/mydb",
+    "root",
+    "root")
+);
+
 storage.init().join();
 
-// 4. Get a typed repository and use it.
-Repository<UUID, PlayerData> repo = storage.repository(PLAYERS);
+// 4. Create a typed repository on that database.
+Repository<UUID, PlayerEntity> repo = storage.repository(PLAYERS);
 
 UUID aliceId = UUID.randomUUID();
-repo.save(new PlayerData(aliceId, "Alice", 100)).join();   // upsert
+repo.save(
+  new PlayerEntity(aliceId, "Alice", 100)
+).join(); // upsert
 
-Optional<PlayerData> alice = repo.find(aliceId).join();    // -> Optional[Alice]
-long total = repo.count().join();                          // -> 1
+Optional<PlayerEntity> alice = repo.find(aliceId).join(); // -> Optional[Alice]
+long total = repo.count().join();                         // -> 1
 
-// 5. Release the pool when you're done.
+// 5. Release the pool when you're done or the applicaiton ends.
 storage.close().join();
 ```
 
-That's the entire lifecycle: **describe → open → use → close.** Everything between `init()` and
+- That's the entire lifecycle: **describe → open → use → close.** 
+- Everything between `init()` and
 `close()` is backend-agnostic.
-
-> ⚠️ **Gotcha** — `EntityDescriptor.builder(KeyType.class, EntityType.class)` takes the **key type
-> first**. Both arguments are `Class<?>`, so the compiler won't catch a flip — `builder(PlayerData.class,
-> UUID.class)` compiles and then fails confusingly at runtime. Key first, entity second.
 
 ---
 
@@ -76,8 +67,8 @@ blocking:
 
 ```java
 repo.find(aliceId)
-    .thenApply(opt -> opt.map(PlayerData::getScore).orElse(0))
-    .thenAccept(score -> System.out.println("score = " + score));
+  .thenApply(opt -> opt.map(PlayerData::getScore).orElse(0))
+  .thenAccept(score -> System.out.println("score = " + score));
 ```
 
 Errors surface as the exceptional completion of the future (as the cause of a `CompletionException`
@@ -94,8 +85,14 @@ same code onto MongoDB, change only how you open the storage:
 ```java
 import br.com.finalcraft.everydatabase.modules.mongo.MongoConfig;
 
-Storage storage = Storages.createMongo(new MongoConfig("mongodb://localhost:27017", "mydb"));
+Storage storage = Storages.createMongo(
+  new MongoConfig(
+    "mongodb://localhost:27017",
+    "mydb")
+);
+
 storage.init().join();
+
 // ...repository(PLAYERS), save, find, count — all unchanged
 ```
 
@@ -106,29 +103,8 @@ Storage h2  = Storages.createH2(new SqlConfig("jdbc:h2:file:./data/storage", "",
 Storage mem = Storages.createInMemory();
 ```
 
-> ⚠️ **Gotcha** — the typed factories (`createSQL`, `createPostgreSQL`, `createH2`, `createMongo`,
-> `createLocalFile`, `createInMemory`) return the **concrete** storage type, so capability interfaces
-> are reachable without a cast. The generic `Storages.create(StorageConfig)` dispatches by config
-> type but **always picks the MySQL/MariaDB dialect for any `SqlConfig`** — use `createPostgreSQL` /
-> `createH2` explicitly when you need those dialects.
-
 See [[Choosing a Backend]] for the capability matrix and per-backend setup, and the per-engine
 config (`SqlConfig`, `MongoConfig`, `LocalFileConfig`) on each backend's page.
-
----
-
-## What you just used
-
-| Type | Role |
-|---|---|
-| `EntityDescriptor<K, V>` | immutable metadata: collection, key extractor, codec, indexes, versioning |
-| `Storages` | static factory — typed `create*` builders + generic `create(StorageConfig)` |
-| `Storage` | lifecycle (`init` / `close` / `health`) + a factory for repositories |
-| `Repository<K, V>` | typed CRUD for one collection; every method returns a `CompletableFuture` |
-| `JacksonJsonCodec<V>` | the serialization strategy attached to the descriptor |
-
-Next steps: dig into the descriptor on [[Defining Entities]], the full CRUD surface on
-[[CRUD Operations]], and declarative indexes on [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 

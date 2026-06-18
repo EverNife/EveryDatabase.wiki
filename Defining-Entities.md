@@ -1,6 +1,6 @@
 # Defining Entities
 
-**What this page covers:** the `EntityDescriptor` — the single piece of metadata that tells a backend
+**The EntityDescriptor is:** a single piece of metadata that tells a backend
 how to model your entity: its collection name, how to extract the key, how to (de)serialize it, and
 (later) its indexes and version field. Get this right once and every backend understands your entity.
 
@@ -18,22 +18,15 @@ import br.com.finalcraft.everydatabase.codec.JacksonJsonCodec;
 
 import java.util.UUID;
 
-EntityDescriptor<UUID, PlayerData> PLAYERS = EntityDescriptor.builder(UUID.class, PlayerData.class)
+EntityDescriptor<UUID, PlayerEntity> PLAYER_DESCRIPTOR = EntityDescriptor.builder(UUID.class, PlayerEntity.class)
         .collection("players")
-        .keyExtractor(PlayerData::getUuid)
-        .codec(new JacksonJsonCodec<>(PlayerData.class))
+        .keyExtractor(PlayerEntity::getUuid)
+        .codec(new JacksonJsonCodec<>(PlayerEntity.class))
         .build();
 ```
 
 Four required pieces: the **types** (in `builder`), the **collection**, the **keyExtractor**, and the
 **codec**. `build()` validates them and fails fast if any is missing or invalid.
-
-> ⚠️ **Gotcha** — `builder(Class<K> keyType, Class<V> type)` takes the **key type FIRST**. Both
-> parameters are `Class<?>`, so a flip compiles and only blows up at runtime. The real signature is:
-> ```java
-> public static <K, V> Builder<K, V> builder(Class<K> keyType, Class<V> type)
-> ```
-> Key first (`UUID.class`), entity second (`PlayerData.class`).
 
 ---
 
@@ -45,7 +38,7 @@ Four required pieces: the **types** (in `builder`), the **collection**, the **ke
 | `.collection(String)` | ✅ | the logical collection/table/directory name (validated — see below) |
 | `.keyExtractor(Function<V, K>)` | ✅ | how to read an entity's key |
 | `.codec(Codec<V>)` | ✅ | the serialization strategy |
-| `.index(IndexHint)` | optional | a manual secondary index (see [[Indexing & Queries|Indexing-and-Queries]]) |
+| `.index(IndexHint)` | optional | a manual secondary index (see [[Indexing|Indexing-and-Queries]]) |
 | `.version(getter, setter)` / `.versioned()` | optional | optimistic locking (see [[Optimistic Locking]]) |
 | `.build()` | ✅ | validates, scans annotations, returns the immutable descriptor |
 
@@ -94,9 +87,6 @@ So a key type needs a **stable, unique `toString()` of at most 255 characters** 
 - `UUID`, `String`, `Long`, `Integer`, `Boolean`
 - any `record` (value-based by definition)
 
-The default identity `Object.toString()` (e.g. `com.example.Foo@1b6d3586`) does **not** — it's
-neither stable across runs nor value-based.
-
 > ⚠️ **Gotcha** — an oversized key is rejected **up front**, never silently truncated. If a key's
 > `toString()` exceeds 255 characters, `save` / `saveAll` return a future that completes
 > exceptionally with `IllegalArgumentException` — the key never reaches storage, so it can't be
@@ -123,13 +113,13 @@ must be **Jackson-serializable** (Jackson 2.x, `com.fasterxml.jackson.*`). In pr
 - **accessors** Jackson can use (getters/setters), or Jackson annotations describing the mapping.
 
 ```java
-public class PlayerData {
+public class PlayerEntity {
     private UUID uuid;
     private String name;
     private int score;
 
-    public PlayerData() {}                                  // <- Jackson needs this
-    public PlayerData(UUID uuid, String name, int score) {
+    public PlayerEntity() {}                                  // <- Jackson needs this
+    public PlayerEntity(UUID uuid, String name, int score) {
         this.uuid = uuid; this.name = name; this.score = score;
     }
     public UUID getUuid()   { return uuid; }
@@ -162,14 +152,14 @@ above. (The test entities and the manager examples are written this way.)
 
 ## Reuse the descriptor everywhere
 
-Because a descriptor is immutable and engine-neutral, the *same* `PLAYERS` constant drives every
+Because a descriptor is immutable and engine-neutral, the *same* `PLAYER_DESCRIPTOR` constant drives every
 backend — that's what makes the one-line backend swap in [[Quick Start]] possible, and what lets
 [[Moving Data Between Backends]] copy a collection from one engine to another by handing the transfer
 the same descriptor.
 
 ```java
-Repository<UUID, PlayerData> onSql   = sqlStorage.repository(PLAYERS);
-Repository<UUID, PlayerData> onMongo  = mongoStorage.repository(PLAYERS);   // same descriptor
+Repository<UUID, PlayerData> onSql   = sqlStorage.repository(PLAYER_DESCRIPTOR);
+Repository<UUID, PlayerData> onMongo  = mongoStorage.repository(PLAYER_DESCRIPTOR);   // same descriptor
 ```
 
 > 💡 **Tip** — declare descriptors as `static final` constants (often in one `Descriptors` holder

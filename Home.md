@@ -7,9 +7,7 @@ small, typed, `CompletableFuture`-based API — then run it on **MySQL/MariaDB, 
 MongoDB, local files, or in-memory** without changing a line. Migrate data between any two of them
 with a single builder.
 
-This wiki is the **developer guide** — the deep companion to the
-[README](https://github.com/EverNife/EveryDatabase#readme). The README sells and gets you started;
-the wiki teaches you to ship.
+This wiki is the **developer guide** !
 
 ---
 
@@ -21,8 +19,6 @@ New to the library? Walk this path:
 2. **[[Quick Start]]** — descriptor → storage → save/find, end to end.
 3. **[[Defining Entities]]** — model your data with `EntityDescriptor`.
 4. **[[Architecture Overview]]** — the five types you actually code against.
-
-Then dive into whatever you need from **Working with Data** or the **Manager Module**.
 
 ## What can it do?
 
