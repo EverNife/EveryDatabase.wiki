@@ -317,7 +317,7 @@ public class PlayerProfile {
 ```
 
 Each type gets one manager on its own backend; resolving each reference hits a different database.
-This has its own page — **[[One Entity, Many Databases]]** — and a runnable end-to-end test against
+This has its own page — **[[One Entity, Many Databases|One-Entity-Many-Databases]]** — and a runnable end-to-end test against
 all six real backends in [`MultiBackendRefExampleTest`][multi].
 
 ---
@@ -385,8 +385,8 @@ opt-in; freshness is a knob you own.
 
 ## See also
 
-- [[One Entity, Many Databases]] — the heterogeneous-backend fan-out, in full.
-- [[Typed References (Ref)]] · [[Caching Managers]] · [[Cache Policies & Freshness]] — deep dives.
+- [[One Entity, Many Databases|One-Entity-Many-Databases]] — the heterogeneous-backend fan-out, in full.
+- [[Typed References (Ref)|Typed-References]] · [[Caching Managers]] · [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — deep dives.
 - [[Codecs]] — why `RefCodecs` lives in this module and how it relates to core codecs.
 - [[Optimistic Locking]] — the conflict→auto-evict interaction.
 - [[Choosing a Backend]] — pick a backend per reference.

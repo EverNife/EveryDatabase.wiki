@@ -8,7 +8,7 @@ and enforced.
 > 📌 **Note** — PostgreSQL shares the `SqlConfig`/`PoolTuning` configuration types with the other
 > SQL dialects; only the dialect differs (double-quote identifiers, `JSON` column,
 > `INSERT ... ON CONFLICT DO UPDATE` upsert). See [[Choosing a Backend]] for the comparison and
-> [[MySQL & MariaDB]] for the shared pool-tuning details.
+> [[MySQL & MariaDB|MySQL-and-MariaDB]] for the shared pool-tuning details.
 
 ---
 
@@ -63,14 +63,14 @@ Storage bad = Storages.create(
 
 > ⚠️ **Gotcha** — `Storages.create(SqlConfig)` produces a MySQL-dialect `SqlStorage` regardless of
 > the JDBC URL. Always call `createPostgreSQL` (or `createH2`) explicitly when you need those
-> dialects. This is a common trap — it's also catalogued in [[Gotchas & Pitfalls]].
+> dialects. This is a common trap — it's also catalogued in [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].
 
 ---
 
 ## Configuration & pooling
 
 The JDBC URL uses the `jdbc:postgresql://` prefix; everything else — credentials, the HikariCP
-`PoolTuning` knobs, the four-/five-arg `SqlConfig` overloads — is identical to [[MySQL & MariaDB]]:
+`PoolTuning` knobs, the four-/five-arg `SqlConfig` overloads — is identical to [[MySQL & MariaDB|MySQL-and-MariaDB]]:
 
 ```java
 import br.com.finalcraft.everydatabase.modules.sql.PoolTuning;
@@ -81,7 +81,7 @@ PostgreSqlStorage tuned = Storages.createPostgreSQL(new SqlConfig(
         new PoolTuning(2, 10, Duration.ofSeconds(30), Duration.ofMinutes(10))));
 ```
 
-See [[MySQL & MariaDB]] for the full `PoolTuning` parameter table and defaults
+See [[MySQL & MariaDB|MySQL-and-MariaDB]] for the full `PoolTuning` parameter table and defaults
 (2 idle / 10 max / 30 s / 10 min / 30 min lifetime). The entity table is auto-created on first
 `repository(...)`.
 
@@ -95,7 +95,7 @@ upsert uses `INSERT ... ON CONFLICT DO UPDATE`. The payload is bound to the colu
 and cast server-side (PostgreSQL's type system rejects binding a `JSON` column with a plain
 `setString`, which the dialect handles for you).
 
-Declared indexes ([[Indexing & Queries]]) become real `_idx_<field>` columns with B-trees,
+Declared indexes ([[Indexing & Queries|Indexing-and-Queries]]) become real `_idx_<field>` columns with B-trees,
 populated at save time, auto-`ALTER`ed/backfilled when added and dropped when removed.
 
 > 📌 **Note** — like every SQL backend, PostgreSQL requires a **JSON codec** (`isJsonCodec()`); a
@@ -110,7 +110,7 @@ PostgreSQL implements **every** optional capability, all enforced:
 - ✅ [[Transactions]] — `inTransaction(scope -> ...)` over a single shared connection.
 - ✅ [[Schema Migrations]] — `register(new SqlMigration(){...}).migrate()`, tracked in
   `_schema_migrations`.
-- ✅ [[Indexing & Queries]] — native column + B-tree per declared index.
+- ✅ [[Indexing & Queries|Indexing-and-Queries]] — native column + B-tree per declared index.
 - ✅ [[Optimistic Locking]] — the version check is **enforced** (a stale write throws
   `OptimisticLockException`).
 
@@ -123,11 +123,11 @@ PostgreSQL implements **every** optional capability, all enforced:
 ## See also
 
 - [[Choosing a Backend]] — the full capability matrix and decision guide.
-- [[MySQL & MariaDB]] — the shared `SqlConfig`/`PoolTuning` details.
+- [[MySQL & MariaDB|MySQL-and-MariaDB]] — the shared `SqlConfig`/`PoolTuning` details.
 - [[H2]] — the embedded SQL dialect (and the PostgreSQL-mode test trick).
-- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries]] · [[Optimistic Locking]] — the
+- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] — the
   capabilities this backend supports.
 - [[The Async API]] — the `CompletableFuture` model.
 - [[Codecs]] — why a JSON codec is required here.
-- [[Gotchas & Pitfalls]] — the `create()` MySQL-dialect default explained.
-- [[Dependency Versions & Overrides]] — the PostgreSQL driver and HikariCP versions.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the `create()` MySQL-dialect default explained.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the PostgreSQL driver and HikariCP versions.

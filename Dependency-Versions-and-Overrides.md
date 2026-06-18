@@ -28,7 +28,7 @@ rather than restating them.
 The EveryDatabase classes themselves are compiled with `--release 8`, so the whole stack runs on a
 **Java 8 JVM** out of the box. `slf4j-api` is `compileOnly` by design — the library probes for SLF4J
 reflectively at runtime and no-ops when it's absent, so it never drags a logging framework into your
-build. See [[Logging & Diagnostics]].
+build. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 > 📌 **Note** — `mysql-connector-j` excludes `protobuf-java` (only the removed X DevAPI referenced it).
 > The MySQL driver is GPLv2 (+ Universal FOSS Exception), which is why the standalone fat jar does
@@ -147,5 +147,5 @@ See [[Building from Source]].
 - [[Installation]] — the first dependency block and flavor pick-one guidance.
 - [[Distribution Flavors]] — core vs standalone vs libby, the relocation map, and the GPL/MySQL exclusion.
 - [[H2]] — the 1.x↔2.x file-format warning in context, and the no-versioning opt-out.
-- [[Logging & Diagnostics]] — why `slf4j-api` is optional and how detection works.
-- [[Gotchas & Pitfalls]] · [[FAQ / Troubleshooting]].
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — why `slf4j-api` is optional and how detection works.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] · [[FAQ / Troubleshooting|FAQ]].

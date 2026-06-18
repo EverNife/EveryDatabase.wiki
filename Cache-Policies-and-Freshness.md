@@ -5,7 +5,7 @@ serve. The core split is **freshness vs capacity** — `CachePolicy` (always / T
 per-read and per-reference overridable) governs *freshness*; `CacheOptions.maxSize` (LRU) governs
 *capacity*, and the two live in different types on purpose. We also cover `@RefPolicy` (per-field
 freshness override) and the memory note that strong references make `purgeExpired()` matter. This
-deepens the [[Caching & References]] overview.
+deepens the [[Caching & References|Caching-and-References]] overview.
 
 > 📌 **Note** — these types live in the optional `everydatabase-manager` add-on, under
 > `…manager.cache`. They configure a [[Caching Managers|Caching Manager]].
@@ -154,7 +154,7 @@ The annotation maps to a `CachePolicy`, baked into the `Ref` by the deserializer
 
 > 📌 **Note** — `@RefPolicy` is read from the declared field by reflection (with a fallback past any
 > Lombok-generated setter that would otherwise hide it), exactly like core's `@Indexed`. So private
-> fields + `@Data` + generated accessors are fully supported. See [[Typed References (Ref)]].
+> fields + `@Data` + generated accessors are fully supported. See [[Typed References (Ref)|Typed-References]].
 
 ### The override changes the *verdict*, not the value
 
@@ -213,7 +213,7 @@ default to size+time eviction over soft refs for the same reasons.
 
 ## See also
 
-- [[Caching & References]] — the overview this page deepens; start there.
+- [[Caching & References|Caching-and-References]] — the overview this page deepens; start there.
 - [[Caching Managers]] — where the policy is evaluated; `purgeExpired`, `maxSize`, write-through.
-- [[Typed References (Ref)]] — `withPolicy`/`withTtl` and how `@RefPolicy` is read from the field.
+- [[Typed References (Ref)|Typed-References]] — `withPolicy`/`withTtl` and how `@RefPolicy` is read from the field.
 - [[Optimistic Locking]] — the write-side guard that complements read-side freshness.

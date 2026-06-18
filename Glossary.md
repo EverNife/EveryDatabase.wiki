@@ -31,13 +31,13 @@ yields the same cached repository object. → [[Defining Entities]]
 
 The named bucket one descriptor maps to — a SQL table, a Mongo collection, a LocalFile directory, an
 InMemory map. Its name must match `^[a-zA-Z][a-zA-Z0-9_]*$`, the safe intersection across every backend.
-→ [[Entities, Keys & Collections]]
+→ [[Entities, Keys & Collections|Entities-Keys-and-Collections]]
 
 ### Key
 
 The identifier of an entity, persisted by its **`toString()`** (≤ 255 chars) and matched by value
 `equals`/`hashCode`. `UUID`, `String`, `Long`, `Integer`, and `record`s qualify; the default identity
-`Object.toString()` does not. An oversized key is rejected, never truncated. → [[Entities, Keys & Collections]]
+`Object.toString()` does not. An oversized key is rejected, never truncated. → [[Entities, Keys & Collections|Entities-Keys-and-Collections]]
 
 ### Codec (`Codec<V>`)
 
@@ -57,7 +57,7 @@ design idiom. → [[Architecture Overview]]
 
 A declaration that a field should be a secondary index, so `findBy`/`query` can use it. Declared either
 with factories (`IndexHint.string` / `integer` / `bigInt` / `decimal` / `bool` / `timestamp`) or with
-`@Indexed` on the field. Querying an *undeclared* field throws on every backend. → [[Indexing & Queries]]
+`@Indexed` on the field. Querying an *undeclared* field throws on every backend. → [[Indexing & Queries|Indexing-and-Queries]]
 
 ### Optimistic lock
 
@@ -81,21 +81,21 @@ Base classes: `SqlMigration`, `MongoMigration`, `LocalFileMigration`. → [[Sche
 A **per-context** registry mapping each entity type to its manager (`RefResolver`). There is **no global
 default** — each plugin/subsystem makes its own (`new RefRegistry()`). It *vends* the ref-aware
 `codec(type)`, the `manager(...)`, and bound `ref(...)`. A `Ref` resolves only against the registry it's
-bound to, so two registries can register a manager for the *same* type without colliding. → [[Caching & References]]
+bound to, so two registries can register a manager for the *same* type without colliding. → [[Caching & References|Caching-and-References]]
 
 ### `Ref<K, V>` (reference)
 
 A typed pointer to an entity in another collection that **serializes as just its key**. Resolution is
 explicit: `peek()` (sync, cache-only), `resolve()` (async, load-on-miss), `join()` (blocking
 convenience). After the first resolve a `Ref` memoizes the live cell, so later reads are lock-free. A
-reference *is not a cache*. → [[Typed References (Ref)]]
+reference *is not a cache*. → [[Typed References (Ref)|Typed-References]]
 
 ### Bound / unbound ref
 
 A `Ref` is **bound** when it carries a `RefRegistry` (set by the reading codec, or via
 `refRegistry.ref(key, type)` / `Ref.of(key, type, refRegistry)`) — only then can it resolve. A
 `Ref.of(key, type, null)` is **unbound**: fine to store (it writes just the key), but `resolve()` returns a
-failed future and `peek()` throws. → [[Caching & References]]
+failed future and `peek()` throws. → [[Caching & References|Caching-and-References]]
 
 ### `CachingManager<K, V>`
 
@@ -116,26 +116,26 @@ This is distinct from the core's stateless repositories, where each `find` retur
 The stable per-key slot inside a manager's cache. Its value is swapped **in place** on each write/reload,
 so a memoized `Ref` always observes the latest value without re-consulting the store. A cell is **live**
 (holds a value), a **tombstone** (after a delete), or **evicted** (removed from the store). →
-[[Caching & References]]
+[[Caching & References|Caching-and-References]]
 
 ### Stamp
 
 A monotonic number attached to each cell publication. Writes and reloads are ordered by stamp, so a
 slower in-flight reload can neither overwrite a newer `saveAndCache` nor resurrect a newer
-`deleteAndEvict`. The stamp is what makes concurrent cache updates safe. → [[Caching & References]]
+`deleteAndEvict`. The stamp is what makes concurrent cache updates safe. → [[Caching & References|Caching-and-References]]
 
 ### Tombstone
 
 The marker a deleted key leaves in the cache (`deleteAndEvict`), stamp-ordered, so a racy in-flight
 reload can't re-install the now-deleted entity. It's cleared by a later re-save (resurrect),
-`purgeExpired()`, or LRU eviction. `cachedSize()` counts live cells only, not tombstones. → [[Caching & References]]
+`purgeExpired()`, or LRU eviction. `cachedSize()` counts live cells only, not tombstones. → [[Caching & References|Caching-and-References]]
 
 ### `CachePolicy` / `CacheOptions` / `@RefPolicy`
 
 **Freshness** is a `CachePolicy` (`always()` / `ttl(Duration)` / `noCache()`), evaluated per read and
 per-reference overridable. **Capacity** is `CacheOptions.maxSize` (LRU eviction), a store-level property
 that can't be set per reference. `@RefPolicy(ttlSeconds = …, noCache = …)` overrides freshness on a single
-`Ref` field. → [[Cache Policies & Freshness]]
+`Ref` field. → [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
 
 ---
 
@@ -155,5 +155,5 @@ download via Libby). The **`everydatabase-manager`** add-on is a *feature module
 
 - [[API Cheat Sheet]] — the surface these terms name, in one screen.
 - [[Architecture Overview]] — how Storage / Repository / Descriptor / Codec / capability fit together.
-- [[Caching & References]] — the manager module that introduces ref / cell / stamp / tombstone.
-- [[Gotchas & Pitfalls]] · [[FAQ / Troubleshooting]].
+- [[Caching & References|Caching-and-References]] — the manager module that introduces ref / cell / stamp / tombstone.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] · [[FAQ / Troubleshooting|FAQ]].

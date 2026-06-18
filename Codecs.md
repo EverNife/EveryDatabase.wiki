@@ -119,7 +119,7 @@ Codec<PlayerData> codec = new JacksonJsonCodec<>(PlayerData.class, mapper);
 
 > 📌 **Note** — Jackson here is **2.x** (`com.fasterxml.jackson`, `jackson-databind`). Keep your
 > imports on the `com.fasterxml.jackson.*` packages — *not* the `tools.jackson` packages of Jackson
-> 3.x. Versions live on [[Dependency Versions & Overrides]].
+> 3.x. Versions live on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ---
 
@@ -171,7 +171,7 @@ See [[Extending the Library]] for the broader set of extension seams.
 
 ## The manager add-on uses a different codec factory
 
-If your entities hold `Ref` fields (the optional [[Caching & References|manager module]]), don't
+If your entities hold `Ref` fields (the optional [[Caching & References|Caching-and-References]]), don't
 attach a plain `JacksonJsonCodec` — a `Ref` needs Jackson taught to write it as just its key and
 recover the target type on read. That ref-aware codec is **`RefCodecs.json(...)`**, vended by a
 `RefRegistry` (`registry.codec(Type.class)`). It lives in the `everydatabase-manager` module —
@@ -188,16 +188,16 @@ EntityDescriptor.builder(UUID.class, Player.class)
         .build();
 ```
 
-Full story: [[Caching & References]].
+Full story: [[Caching & References|Caching-and-References]].
 
 ---
 
 ## See also
 
-- [[Entities, Keys & Collections]] — what your entity must look like for a codec to serialize it.
+- [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — what your entity must look like for a codec to serialize it.
 - [[Defining Entities]] — attaching a codec on the descriptor builder.
 - [[Architecture Overview]] — where the codec sits between repository and backend.
 - [[Choosing a Backend]] — which backends require JSON vs accept YAML, and data-at-rest formats.
-- [[Caching & References]] — `RefCodecs` and why the ref-aware codec lives in the manager module.
+- [[Caching & References|Caching-and-References]] — `RefCodecs` and why the ref-aware codec lives in the manager module.
 - [[Extending the Library]] — custom codecs and other extension seams.
-- [[Dependency Versions & Overrides]] — the Jackson 2.x version and how to override it.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the Jackson 2.x version and how to override it.

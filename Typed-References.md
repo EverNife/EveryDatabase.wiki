@@ -4,7 +4,7 @@
 how the target type `V` is recovered on read, the three read styles (`peek`/`resolve`/`join`),
 how a resolved `Ref` memoizes its live cache cell, and the **binding** rule that decides which
 registry (and therefore which manager and backend) a reference resolves against. This is the
-deep dive behind the [[Caching & References]] overview — read that first for the big picture.
+deep dive behind the [[Caching & References|Caching-and-References]] overview — read that first for the big picture.
 
 > 📌 **Note** — `Ref` lives in the optional `everydatabase-manager` add-on. A `Ref` is *the
 > pointer*; the cache and the backend live in a `CachingManager` (see [[Caching Managers]]). The
@@ -79,7 +79,7 @@ time. This is the same trick core's `@Indexed` scanner uses (read the declared f
 the on-disk form can stay clean while the Java side stays fully typed.
 
 A `@RefPolicy` annotation on the same field is also read here and baked into the resulting `Ref`
-(see [[Cache Policies & Freshness]]).
+(see [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]).
 
 ---
 
@@ -149,7 +149,7 @@ handle. The cell/stamp/tombstone machinery is detailed in [[Caching Managers]].
 ## Binding: which registry a `Ref` resolves against
 
 A `Ref` resolves **only** against the `RefRegistry` it is *bound* to. There is no global registry to
-fall back on (see [[Caching & References]] for why). Three ways a `Ref` gets bound — and one way it
+fall back on (see [[Caching & References|Caching-and-References]] for why). Three ways a `Ref` gets bound — and one way it
 doesn't:
 
 | How you got the `Ref` | Bound to | Resolvable? |
@@ -216,7 +216,7 @@ Ref<UUID, Guild> bypass = bound.withPolicy(CachePolicy.noCache());    // always 
 
 The policy override changes only *this* reference's freshness verdict; the cached value stays shared
 with every other reference to the same entity. Freshness, TTL, and `@RefPolicy` are covered in full
-in [[Cache Policies & Freshness]].
+in [[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
 
 ---
 
@@ -235,9 +235,9 @@ registry.ref(key, Type.class, policyOverride)  // bound + per-ref freshness over
 
 ## See also
 
-- [[Caching & References]] — the overview this page deepens; start there.
+- [[Caching & References|Caching-and-References]] — the overview this page deepens; start there.
 - [[Caching Managers]] — the cache/identity-map/cell model a `Ref` resolves through.
-- [[Cache Policies & Freshness]] — `withPolicy`/`withTtl`/`@RefPolicy` in full.
-- [[One Entity, Many Databases]] — refs fanning out across heterogeneous backends and key types.
+- [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — `withPolicy`/`withTtl`/`@RefPolicy` in full.
+- [[One Entity, Many Databases|One-Entity-Many-Databases]] — refs fanning out across heterogeneous backends and key types.
 - [[Codecs]] — why the ref-aware codec lives in the manager module (`RefCodecs`).
 - [[The Async API]] — the `CompletableFuture` model behind `resolve()` and the failed-future contract.

@@ -99,7 +99,7 @@ don't have to `docker compose up` first. Useful properties:
 
 > 💡 **Tip** — set verbosity without touching code via the log-level system property:
 > `./gradlew :core:test -Deverydatabase.log.level=info` (or `debug` / `trace`). See
-> [[Logging & Diagnostics]].
+> [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ---
 
@@ -132,7 +132,7 @@ any backend's host/port/credentials/URL without editing code:
 
 ## The `:manager` add-on tests
 
-The refs/caching module ([[Caching & References]]) has its own suite:
+The refs/caching module ([[Caching & References|Caching-and-References]]) has its own suite:
 
 ```bash
 ./gradlew :manager:test
@@ -166,6 +166,6 @@ always runs. Test entities live under the module's `testdata` (and `testdata.mul
 
 - [[Building from Source]] — JDK 25 launcher, the Jabel dual-target, `gradlew` tasks.
 - [[Project Layout]] — where the test sources and `testutil` helpers live.
-- [[Logging & Diagnostics]] — the `everydatabase.log.level` property for test verbosity.
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — the `everydatabase.log.level` property for test verbosity.
 - [[Choosing a Backend]] — which capabilities each backend supports (and thus which suites apply).
-- [[Caching & References]] — the `:manager` module the `:manager:test` suite covers.
+- [[Caching & References|Caching-and-References]] — the `:manager` module the `:manager:test` suite covers.

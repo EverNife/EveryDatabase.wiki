@@ -76,7 +76,7 @@ MySQL + PostgreSQL JDBC drivers. They only differ in **packaging**.
 The library with every backend dependency declared as a **normal POM dependency**. It works
 unmodified, and you keep full control through standard dependency management: upgrade, downgrade, or
 exclude any library by declaring your own. This is the only flavor where version overrides are
-possible — see the recipes on [[Dependency Versions & Overrides]].
+possible — see the recipes on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ```groovy
 implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1'
@@ -96,7 +96,7 @@ implementation 'br.com.finalcraft.everydatabase:everydatabase-standalone:1.0.1'
 > GPLv2 (with the Universal FOSS Exception); redistributing it inside the jar would impose GPL terms
 > on the artifact, so it is left out. Everything actually bundled is Apache-2.0 / BSD / MIT / MPL+EPL.
 > Targeting MySQL/MariaDB with this flavor? Add the driver yourself — see
-> [[Dependency Versions & Overrides]] for the exact coordinate.
+> [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] for the exact coordinate.
 
 ### `everydatabase-libby` — runtime download
 
@@ -126,7 +126,7 @@ pulls `everydatabase-core` transitively, so add it *instead of* core (not alongs
 implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.1'
 ```
 
-It's a feature layer, not a fourth flavor — see [[Caching & References]].
+It's a feature layer, not a fourth flavor — see [[Caching & References|Caching-and-References]].
 
 ---
 
@@ -135,7 +135,7 @@ It's a feature layer, not a fourth flavor — see [[Caching & References]].
 Everything runs on **Java 8+**. The published artifacts are Java 8 bytecode, and the default
 dependency versions are deliberately pinned to the last Java-8-compatible lines. If you run on Java
 11+ and want newer majors (HikariCP 5.x, H2 2.x), override them with the **core** flavor — the
-specific version numbers and the override recipes live on [[Dependency Versions & Overrides]].
+specific version numbers and the override recipes live on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ---
 
@@ -144,5 +144,5 @@ specific version numbers and the override recipes live on [[Dependency Versions 
 - [[Quick Start]] — the minimal end-to-end example.
 - [[Defining Entities]] — describe an entity with `EntityDescriptor`.
 - [[Distribution Flavors]] — the deep comparison: relocation map, the GPL exclusion, libby bundles.
-- [[Dependency Versions & Overrides]] — every version number, Java floors, and override recipes.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — every version number, Java floors, and override recipes.
 - [[Choosing a Backend]] — which engine to point your storage at.

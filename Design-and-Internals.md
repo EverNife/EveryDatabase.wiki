@@ -85,7 +85,7 @@ lobby.manager(heroDesc,    lobbyStore,    CachePolicy.always());  // Hero -> lob
 > (`codec(Type.class)`, `manager(...)`, `ref(key, Type.class)`) so you can't half-wire it. A bare
 > `Ref.of(key, type, null)` (the explicit unbound form, with a `null` registry) fails fast on resolve — never
 > resolves against "some default". See
-> [[Caching & References]].
+> [[Caching & References|Caching-and-References]].
 
 This is the same instinct as Idiom 1: make the failure mode *impossible by construction* rather than something
 you document and hope nobody hits.
@@ -101,7 +101,7 @@ A few load-bearing decisions that surprise people reading the source:
   invite blocking on the wrong thread. See [[The Async API]].
 - **Keys persist by `toString()` (≤ 255 chars), match by `equals`/`hashCode`.** The 255 cap is the safe
   intersection across all backends; an oversized key makes `save` complete *exceptionally* rather than
-  silently truncate into a collision. See [[Entities, Keys & Collections]].
+  silently truncate into a collision. See [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 - **Collection names are validated against `^[a-zA-Z][a-zA-Z0-9_]*$`** — the intersection of identifier rules
   across every backend, so no quoting is ever needed.
 - **The cache cell/stamp/tombstone model** (manager module) makes concurrent writes and reloads safe: writes
@@ -115,7 +115,7 @@ A few load-bearing decisions that surprise people reading the source:
 - **Logging is silent by default with an ERROR floor.** Routine ops emit nothing under the factory default;
   failures always emit, and no configuration can switch that floor off. Privacy is the default: events carry
   counts/durations/collection names, never entity content. Rationale in the `log/` package Javadoc; usage in
-  [[Logging & Diagnostics]].
+  [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ---
 
@@ -126,7 +126,7 @@ When you're unsure which document to trust, this is the order:
 > **README sells and starts · the wiki teaches · the Javadoc specifies.**
 
 A fact lives in exactly **one** canonical place; everywhere else links to it. Version numbers live in the
-version catalog and are surfaced on a single page — [[Dependency Versions & Overrides]] — and never restated
+version catalog and are surfaced on a single page — [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — and never restated
 elsewhere. Wiki code examples mirror **tested** entity shapes (`TestPlayer`, `PlayerProfile`, …) so they can't
 silently rot.
 
@@ -137,7 +137,7 @@ silently rot.
 - [[Architecture Overview]] — the `Storage` / `Repository` / `EntityDescriptor` / `Codec` / `Storages` surface and the capability idiom in context.
 - [[The Async API]] — the `CompletableFuture` model that pervades the whole library.
 - [[Distribution Flavors]] — the flavor/relocation/GPL decisions and their rationale.
-- [[Logging & Diagnostics]] — the logging subsystem and its rationale.
-- [[Caching & References]] — the `everydatabase-manager` add-on and its cell/stamp model.
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — the logging subsystem and its rationale.
+- [[Caching & References|Caching-and-References]] — the `everydatabase-manager` add-on and its cell/stamp model.
 - [[Extending the Library]] — the seams that *are* meant to be extended.
 - [[Editing this Wiki]] — the conventions every page on this site follows.

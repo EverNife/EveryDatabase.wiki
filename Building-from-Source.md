@@ -161,5 +161,5 @@ them:
 - [[Running the Tests]] — Docker compose, throwaway DBs, `-PnoDocker` / `-PskipStress`.
 - [[Project Layout]] — the module map and the core package tree.
 - [[Distribution Flavors]] — what `:core` / `:standalone` / `:libby` each produce.
-- [[Dependency Versions & Overrides]] — the Java floors and pinned dependency lines.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the Java floors and pinned dependency lines.
 - [[Editing this Wiki]] — the submodule edit/commit/push flow for these docs.

@@ -5,7 +5,7 @@
 **MySQL driver is excluded from the fat jar** (GPL), how libby's `loadAll` and granular bundles work, and how
 to **override or exclude** dependencies. Same code, same API everywhere — they differ only in *how the
 dependency set reaches your classpath*. For the actual version numbers, see
-[[Dependency Versions & Overrides]].
+[[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 > 📌 **Note** — pick **exactly one** flavor. All three carry the **same dependency set by default**
 > (HikariCP, Jackson `databind` + `yaml`, the MongoDB driver, H2, and the MySQL + PostgreSQL JDBC drivers),
@@ -56,7 +56,7 @@ The published `everydatabase-core` POM therefore carries the **full runtime set*
 the recommended flavor, and you downgrade or upgrade any of them via normal dependency management.
 
 > 📌 **Note** — `slf4j-api` is **`compileOnly`** by design: the library must be shadeable without dragging
-> a logging framework. Its runtime presence is probed reflectively (see [[Logging & Diagnostics]]). Don't
+> a logging framework. Its runtime presence is probed reflectively (see [[Logging & Diagnostics|Logging-and-Diagnostics]]). Don't
 > promote it to `implementation`.
 
 ### Overriding a version
@@ -85,7 +85,7 @@ implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.1') {
 > ⚠️ **Gotcha** — the **H2** and **HikariCP** defaults are pinned to the last Java-8-compatible lines
 > (H2 `1.4.200`, HikariCP `4.x`). On Java 11+ you may override to H2 `2.x` / HikariCP `5.x`, but H2 1.x and
 > 2.x have **incompatible database file formats** — never swap the major over an existing embedded-file
-> database. The exact numbers and override recipes live on [[Dependency Versions & Overrides]].
+> database. The exact numbers and override recipes live on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ---
 
@@ -131,7 +131,7 @@ A few of these placements are deliberate, not incidental:
 - **`org.slf4j` is bundled but *not* relocated.** HikariCP hard-requires `org.slf4j.Logger` at class-init.
   On parent-first plugin classloaders (Bukkit/Paper) the host's SLF4J wins whenever it ships one, so log
   auto-detection keeps routing to the host. The bundled copy only provides linkage on hosts *without* SLF4J
-  (logging falls back to a no-op). See [[Logging & Diagnostics]].
+  (logging falls back to a no-op). See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ### The GPL MySQL exclusion
 
@@ -235,9 +235,9 @@ EveryDatabaseDependencies.loadPostgresDriver(manager);
 
 ## See also
 
-- [[Dependency Versions & Overrides]] — the single source for version numbers, Java floors, and override recipes.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the single source for version numbers, Java floors, and override recipes.
 - [[Installation]] — first dependency block and pick-one guidance.
 - [[Choosing a Backend]] — which engine, not which packaging.
-- [[Logging & Diagnostics]] — why `slf4j-api` is optional and how the SLF4J auto-detect works.
-- [[Design & Internals]] — the design rationale behind the flavors and the relocation decisions.
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — why `slf4j-api` is optional and how the SLF4J auto-detect works.
+- [[Design & Internals|Design-and-Internals]] — the design rationale behind the flavors and the relocation decisions.
 - [[Project Layout]] — the module map (`core` / `standalone` / `libby` / `manager`).

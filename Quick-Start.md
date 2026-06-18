@@ -128,7 +128,7 @@ config (`SqlConfig`, `MongoConfig`, `LocalFileConfig`) on each backend's page.
 | `JacksonJsonCodec<V>` | the serialization strategy attached to the descriptor |
 
 Next steps: dig into the descriptor on [[Defining Entities]], the full CRUD surface on
-[[CRUD Operations]], and declarative indexes on [[Indexing & Queries]].
+[[CRUD Operations]], and declarative indexes on [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 

@@ -97,12 +97,12 @@ repo.query(Query.range("score", 50, null)).join();   // score >= 50 (inclusive, 
 ```
 
 Querying an **undeclared** field throws `IllegalArgumentException`, the same as on every backend, so
-test code exercises the same declaration rules as production. See [[Indexing & Queries]].
+test code exercises the same declaration rules as production. See [[Indexing & Queries|Indexing-and-Queries]].
 
 > ⚠️ **Gotcha** — in-memory requires a **JSON codec** (`codec.isJsonCodec()`); `repository(...)`
 > throws `IllegalArgumentException` for a non-JSON codec like `JacksonYamlCodec` (which only
 > [[Local Files]] accepts). The key contract is the usual one — a stable, unique `toString()` of
-> **≤ 255 characters**. See [[Codecs]] and [[Entities, Keys & Collections]].
+> **≤ 255 characters**. See [[Codecs]] and [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 
 ---
 
@@ -163,6 +163,6 @@ Optimistic locking isn't enforced either (in-memory and local files don't enforc
 - [[H2]] — the embedded alternative when a test needs real transactions or migrations.
 - [[Transactions]] — what "no isolation" means and which backends provide real isolation.
 - [[Schema Migrations]] — why in-memory has none.
-- [[Indexing & Queries]] — the index/query rules in-memory shares with every backend.
+- [[Indexing & Queries|Indexing-and-Queries]] — the index/query rules in-memory shares with every backend.
 - [[Codecs]] — why in-memory requires a JSON codec.
 - [[Running the Tests]] — how the suite uses embedded backends (no Docker) for fast runs.

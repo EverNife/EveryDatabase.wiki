@@ -5,10 +5,10 @@ of one core `Repository`, owns an in-memory **identity map** (one live instance 
 `RefResolver` a `Ref` resolves through. We cover the full method surface, the cell / stamp /
 tombstone model that makes concurrent reads and writes safe, write-through, the N+1 antidote
 (`getAll`), and how to create one (`RefRegistry.manager` vs subclassing). This deepens the
-[[Caching & References]] overview — read that first.
+[[Caching & References|Caching-and-References]] overview — read that first.
 
 > 📌 **Note** — `CachingManager` lives in the optional `everydatabase-manager` add-on. A manager is
-> *the cache*; a `Ref` is just *the pointer* (see [[Typed References (Ref)]]). One manager per
+> *the cache*; a `Ref` is just *the pointer* (see [[Typed References (Ref)|Typed-References]]). One manager per
 > entity type.
 
 ---
@@ -60,7 +60,7 @@ public class CachingManager<K, V> implements RefResolver<K, V> {
 
 > ⚠️ **Gotcha** — the constructor *registers itself* in the registry. Create your managers at
 > startup, before any code resolves a ref of that type; an unregistered type makes `resolve()` return
-> a failed future and `peek()` throw. See [[Typed References (Ref)]] → Binding.
+> a failed future and `peek()` throw. See [[Typed References (Ref)|Typed-References]] → Binding.
 
 ---
 
@@ -95,7 +95,7 @@ GuildManager guilds = new GuildManager(storage, refRegistry);   // registered in
 ```
 
 Both paths are equivalent — pick whichever reads better. Freshness (`CachePolicy`) vs capacity
-(`CacheOptions.maxSize`) is its own topic: see [[Cache Policies & Freshness]].
+(`CacheOptions.maxSize`) is its own topic: see [[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
 
 ---
 
@@ -184,7 +184,7 @@ int n = guilds.purgeExpired();  // drop entries the default policy no longer dee
 `purgeExpired()` matters for memory: cached entries are held by **strong** references, so TTL governs
 *freshness*, not memory — an expired-but-untouched entry isn't GC-eligible until overwritten or
 evicted. Call `purgeExpired()` periodically and/or bound the store with `maxSize`. See
-[[Cache Policies & Freshness]].
+[[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
 
 ### Accessors
 
@@ -195,7 +195,7 @@ int                     size = guilds.cachedSize();   // live cells only — tom
 ```
 
 `repository()` is your escape hatch for `query(...)`, `findBy(...)`, `count()`, and any
-cache-bypassing read; see [[Indexing & Queries]] and [[CRUD Operations]].
+cache-bypassing read; see [[Indexing & Queries|Indexing-and-Queries]] and [[CRUD Operations]].
 
 ---
 
@@ -204,7 +204,7 @@ cache-bypassing read; see [[Indexing & Queries]] and [[CRUD Operations]].
 This is the model that makes concurrent reads and writes safe. The working mental model:
 
 - **Cell.** Each key maps to a stable `CacheEntry` *cell* for its cache lifetime. A `Ref` memoizes
-  this cell (see [[Typed References (Ref)]]). What is stable is the **cell**, not necessarily the
+  this cell (see [[Typed References (Ref)|Typed-References]]). What is stable is the **cell**, not necessarily the
   value instance.
 - **In-place updates.** A write or reload swaps the value **inside** the same cell rather than
   replacing the cell — which is exactly why a memoized `Ref` sees new values without re-resolving.
@@ -250,10 +250,10 @@ stamp-ordered, but the value is shared mutable state and freshness is bounded:
 
 ## See also
 
-- [[Caching & References]] — the overview this page deepens; start there.
-- [[Typed References (Ref)]] — what resolves *through* a manager, and cell memoization.
-- [[Cache Policies & Freshness]] — `CachePolicy`, `CacheOptions.maxSize`, `@RefPolicy`, `purgeExpired`.
-- [[One Entity, Many Databases]] — one manager per type, each on its own backend.
+- [[Caching & References|Caching-and-References]] — the overview this page deepens; start there.
+- [[Typed References (Ref)|Typed-References]] — what resolves *through* a manager, and cell memoization.
+- [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — `CachePolicy`, `CacheOptions.maxSize`, `@RefPolicy`, `purgeExpired`.
+- [[One Entity, Many Databases|One-Entity-Many-Databases]] — one manager per type, each on its own backend.
 - [[Optimistic Locking]] — the conflict → auto-evict interaction on `saveAndCache`.
-- [[CRUD Operations]] · [[Indexing & Queries]] — the uncached `repository()` surface.
+- [[CRUD Operations]] · [[Indexing & Queries|Indexing-and-Queries]] — the uncached `repository()` surface.
 - [[The Async API]] — the `CompletableFuture` model behind every method here.

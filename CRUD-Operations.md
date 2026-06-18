@@ -3,7 +3,7 @@
 **What this page covers:** the eight methods on `Repository<K, V>` —
 `find` / `findMany` / `save` / `saveAll` / `delete` / `exists` / `count` / `all` — their exact
 signatures, return shapes, and how to compose them asynchronously. Secondary-index reads
-(`findBy` / `query`) have their own page: [[Indexing & Queries]].
+(`findBy` / `query`) have their own page: [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 
@@ -126,7 +126,7 @@ long highScorers = repo.all().join()
 ```
 
 > 💡 **Tip** — `all()` is a full-collection read. For filtered reads, declare an index and use
-> `findBy` / `query` instead so the backend does the work — see [[Indexing & Queries]].
+> `findBy` / `query` instead so the backend does the work — see [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 
@@ -149,7 +149,7 @@ repo.save(new TestPlayer(id, "Alice", 250)).join();   // replace — same key, n
 > ⚠️ **Gotcha** — keys persist by `toString()` and must be **≤ 255 characters**. An oversized key
 > isn't truncated; the returned future **completes exceptionally with `IllegalArgumentException`**, so
 > the key can never silently collide. The full key contract (stable, unique `toString()`, value
-> `equals`/`hashCode`) lives on [[Entities, Keys & Collections]].
+> `equals`/`hashCode`) lives on [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 
 If the descriptor opts into optimistic locking, a stale `save` fails with `OptimisticLockException`
 instead of overwriting — see [[Optimistic Locking]].
@@ -235,9 +235,9 @@ repo.find(aliceId)
 ## See also
 
 - [[The Async API]] — the `CompletableFuture` model, composition, and exceptional completion.
-- [[Indexing & Queries]] — filtered reads: `findBy`, `query`, and declaring indexes.
+- [[Indexing & Queries|Indexing-and-Queries]] — filtered reads: `findBy`, `query`, and declaring indexes.
 - [[Defining Entities]] — `EntityDescriptor.builder`, key extractor, collection rules.
-- [[Entities, Keys & Collections]] — the key contract (`toString()` ≤ 255) and collection naming.
+- [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key contract (`toString()` ≤ 255) and collection naming.
 - [[Codecs]] — how an entity becomes bytes; JSON vs YAML per backend.
 - [[Optimistic Locking]] — making `save` fail loudly on a concurrent write.
 - [[Transactions]] — all-or-nothing writes across several calls.

@@ -173,4 +173,4 @@ Mongo uses a client session.
 - [[Choosing a Backend]] — the full capability matrix, including transactions.
 - [[MongoDB]] — the replica-set requirement in detail.
 - [[In-Memory]] — the no-isolation caveat.
-- [[Gotchas & Pitfalls]] — the replica-set and no-isolation traps in one place.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the replica-set and no-isolation traps in one place.

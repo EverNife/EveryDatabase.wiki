@@ -2,7 +2,7 @@
 
 **What this page covers:** the exceptions and surprises you're most likely to hit, each as
 *symptom → cause → fix*. If you saw a stack trace, find it by its message below. For the broader list of
-sharp edges, see [[Gotchas & Pitfalls]].
+sharp edges, see [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].
 
 > 📌 **Note** — async calls report failures by completing their `CompletableFuture` exceptionally. When
 > you `.join()`, the real exception is the **cause** of a `CompletionException` — unwrap it
@@ -32,7 +32,7 @@ accepted **only** by LocalFile. → [[Codecs]]
 included.
 
 **Fix.** Declare it — `@Indexed` on the field, or `.index(IndexHint.string("nickname"))` on the builder
-— then re-open the repository (the index column/structure is reconciled automatically). → [[Indexing & Queries]]
+— then re-open the repository (the index column/structure is reconciled automatically). → [[Indexing & Queries|Indexing-and-Queries]]
 
 ---
 
@@ -46,7 +46,7 @@ key whose `toString()` is longer than 255 chars (rejected when you `save`/`saveA
 
 **Fix.** Rename the collection to letters/digits/underscores starting with a letter. For keys, use a type
 with a short, stable, unique `toString()` (`UUID`/`String`/`Long`/`Integer`/`record`). The oversized key
-is rejected up front, never silently truncated. → [[Entities, Keys & Collections]]
+is rejected up front, never silently truncated. → [[Entities, Keys & Collections|Entities-Keys-and-Collections]]
 
 ---
 
@@ -82,7 +82,7 @@ there's no global registry to fall back to.
 
 **Fix.** Bind it: build with `refRegistry.ref(key, type)` or `Ref.of(key, type, refRegistry)`, or read
 the entity back through a `refRegistry.codec(...)` codec (which binds every `Ref` it deserializes). On
-`resolve()` this surfaces as a *failed future*; on `peek()` as a synchronous throw. → [[Caching & References]]
+`resolve()` this surfaces as a *failed future*; on `peek()` as a synchronous throw. → [[Caching & References|Caching-and-References]]
 
 ---
 
@@ -117,7 +117,7 @@ field throws `IllegalArgumentException`; two annotated fields or annotation+manu
 
 That's by design. A `Ref<K, V>` serializes as **just its key** — byte-for-byte what storing the raw key
 produces (`"guild":"<uuid>"`). The target type is recovered from the field declaration on read. No
-embedded object, no ORM. → [[Typed References (Ref)]]
+embedded object, no ORM. → [[Typed References (Ref)|Typed-References]]
 
 ### How do I avoid N+1 when resolving many refs in a loop?
 
@@ -130,7 +130,7 @@ startup. → [[Caching Managers]]
 Cross-process writes are invisible to a local in-memory cache. Bound their staleness with a
 `CachePolicy.ttl(...)`, and/or wire an external invalidation signal to `manager.evict(key)` /
 `manager.invalidate(key)`. Optimistic locking guards *write* staleness, not *read* staleness. →
-[[Cache Policies & Freshness]]
+[[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
 
 ### My data didn't transfer but no exception was thrown. Where do I look?
 
@@ -142,20 +142,20 @@ Cross-process writes are invisible to a local in-memory cache. Bound their stale
 
 It's silent by default — an unsuppressible `ERROR` floor, nothing else. Turn topics up with
 `StorageLogConfig` or set `-Deverydatabase.log.level=info|debug|trace`. Without SLF4J on the classpath,
-events no-op unless you `StorageLogSinks.installDefault(...)`. → [[Logging & Diagnostics]]
+events no-op unless you `StorageLogSinks.installDefault(...)`. → [[Logging & Diagnostics|Logging-and-Diagnostics]]
 
 ### Can I run everything on Java 8?
 
 Yes — the published bytecode targets Java 8 and the default dependency versions are the last
 Java-8-compatible lines. On Java 11+ you can override HikariCP and H2 to their newer majors. →
-[[Dependency Versions & Overrides]]
+[[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]]
 
 ---
 
 ## See also
 
-- [[Gotchas & Pitfalls]] — the same traps, organized by API shape rather than by exception.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the same traps, organized by API shape rather than by exception.
 - [[The Async API]] — exceptional completion and `CompletionException` unwrapping.
-- [[Optimistic Locking]] · [[Transactions]] · [[Indexing & Queries]] · [[Codecs]].
-- [[Caching & References]] — the manager module and ref binding.
+- [[Optimistic Locking]] · [[Transactions]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Codecs]].
+- [[Caching & References|Caching-and-References]] — the manager module and ref binding.
 - [[Glossary]] · [[API Cheat Sheet]].

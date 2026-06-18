@@ -5,11 +5,11 @@ references fan out across **heterogeneous databases** and **heterogeneous key ty
 through its own manager, with the root neither knowing nor caring where each piece lives. Then the
 mirror image: two independent `RefRegistry` registries that register managers for the **same** types on
 **different** backends and never collide. Both are runnable end-to-end in
-[`MultiBackendRefExampleTest`][multi]. This expands the ⭐ section of [[Caching & References]].
+[`MultiBackendRefExampleTest`][multi]. This expands the ⭐ section of [[Caching & References|Caching-and-References]].
 
 > 📌 **Note** — requires the optional `everydatabase-manager` add-on. The mechanics — `Ref`,
-> `CachingManager`, `RefRegistry` — are covered in [[Typed References (Ref)]], [[Caching Managers]],
-> and [[Caching & References]]. This page is the worked example.
+> `CachingManager`, `RefRegistry` — are covered in [[Typed References (Ref)|Typed-References]], [[Caching Managers]],
+> and [[Caching & References|Caching-and-References]]. This page is the worked example.
 
 ---
 
@@ -23,7 +23,7 @@ Mongo — from the same root, transparently.
 
 And because a `Ref` serializes as just its key, the key type is free: `UUID`, `String`, `Long`,
 `Integer`, even composite or wrapper `record` keys all serialize inside the root's JSON and are
-recovered on read. (Keys persist by `toString()`, ≤ 255 chars — see [[Entities, Keys & Collections]].)
+recovered on read. (Keys persist by `toString()`, ≤ 255 chars — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]].)
 
 ---
 
@@ -220,7 +220,7 @@ global default turns a silent last-writer-wins bug into a thing that *can't happ
 > ⚠️ **Gotcha** — a ref is only as good as its binding. A `PlayerProfile` (or `SurvivalProfile`) must
 > be read through the *right* registry's codec for its refs to resolve in the right registry. If you
 > hand-build a root to store and later resolve, build its refs with `thatRegistry.ref(...)`, not a bare
-> `Ref.of(key, Type.class, null)` — see [[Typed References (Ref)]] → Binding.
+> `Ref.of(key, Type.class, null)` — see [[Typed References (Ref)|Typed-References]] → Binding.
 
 ---
 
@@ -229,7 +229,7 @@ global default turns a silent last-writer-wins bug into a thing that *can't happ
 Everything from the rest of the manager docs holds per type, independently:
 
 - **Caching & freshness** are per manager — give the `Session` manager `noCache()`, the `Wallet`
-  manager a TTL, the `Clan` manager `always()`. See [[Cache Policies & Freshness]].
+  manager a TTL, the `Clan` manager `always()`. See [[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
 - **Batching** the N+1 antidote is per type — `wallets.getAll(accountNumbers)` for a screenful of
   profiles. See [[Caching Managers]].
 - **Optimistic locking** is enforced per backend — versioned `Wallet` writes are protected on Mongo
@@ -241,10 +241,10 @@ Everything from the rest of the manager docs holds per type, independently:
 
 ## See also
 
-- [[Caching & References]] — the overview; the ⭐ section this page expands.
-- [[Typed References (Ref)]] — serialization-as-key, heterogeneous key types, and binding.
+- [[Caching & References|Caching-and-References]] — the overview; the ⭐ section this page expands.
+- [[Typed References (Ref)|Typed-References]] — serialization-as-key, heterogeneous key types, and binding.
 - [[Caching Managers]] — one manager per type; `getAll` batching across stores.
-- [[Cache Policies & Freshness]] — per-type/per-reference freshness in a multi-backend setup.
+- [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — per-type/per-reference freshness in a multi-backend setup.
 - [[Choosing a Backend]] — pick the right store per reference; data-at-rest formats.
 - [[Optimistic Locking]] — which referenced backends enforce versioning.
 - The runnable end-to-end example: [`MultiBackendRefExampleTest`][multi].

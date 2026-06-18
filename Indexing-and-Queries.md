@@ -253,5 +253,5 @@ How each backend executes a valid query:
 - [[The Async API]] — `findBy`/`query` return futures; composition and error model.
 - [[Choosing a Backend]] — how each backend materializes an index (and the LocalFile full-scan).
 - [[Schema Migrations]] — index reconciliation vs. explicit `migrate()`.
-- [[Gotchas & Pitfalls]] — the `bigInt`→LONG / `decimal`→DOUBLE naming trap, AND-only queries, the
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the `bigInt`→LONG / `decimal`→DOUBLE naming trap, AND-only queries, the
   undeclared-field rejection, in one place.

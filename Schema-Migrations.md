@@ -254,7 +254,7 @@ data fixes.
 
 - [[The Async API]] — the `CompletableFuture<Void>` `migrate()` returns and how failures surface.
 - [[Defining Entities]] — descriptors and the auto-created tables migrations complement.
-- [[Indexing & Queries]] — declared indexes are reconciled by auto-create, not migrations.
+- [[Indexing & Queries|Indexing-and-Queries]] — declared indexes are reconciled by auto-create, not migrations.
 - [[Transactions]] — the other opt-in capability checked via `instanceof`.
 - [[Choosing a Backend]] — which backends are `SchemaAwareStorage`.
 - [[MongoDB]] — the replica-set note that also applies to transactional Mongo migrations.

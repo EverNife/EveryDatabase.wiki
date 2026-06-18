@@ -102,7 +102,7 @@ The filename is `key.toString()` plus the codec's file extension (`.json` / `.ym
 characters in a key (`/`, `\`, `:`) are sanitised to `_` to prevent directory traversal; to keep
 **one file per key** when two distinct keys would sanitise to the same name, a short hash of the
 original key is appended. The key contract is otherwise the same as everywhere — a stable, unique
-`toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections]]. Collection names must
+`toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must
 match `^[a-zA-Z][a-zA-Z0-9_]*$`.
 
 > 📌 **Note** — writes are **crash-safe**. Each save goes to a sibling `.tmp` file and is then moved
@@ -160,7 +160,7 @@ Crucially, the backend still **validates index declarations** before scanning:
 > `IllegalArgumentException` here too — even though the scan *could* answer it. This is deliberate:
 > it stops a query that works on local files from silently breaking when the storage is swapped for
 > SQL/Mongo (which genuinely require the declaration). Declare the field with
-> `.index(IndexHint.<type>("..."))` or `@Indexed`. See [[Indexing & Queries]].
+> `.index(IndexHint.<type>("..."))` or `@Indexed`. See [[Indexing & Queries|Indexing-and-Queries]].
 
 So declare your queryable fields the same way you would for any backend — the declaration is what
 keeps your data-access code portable, even though local files don't build an actual index from it.
@@ -173,7 +173,7 @@ keeps your data-access code portable, even though local files don't build an act
 
 > ⚠️ **Gotcha** — individual `save` operations are atomic (the `.tmp` + `ATOMIC_MOVE` write), but
 > there is **no multi-entity transaction** — you can't commit/rollback a group of writes as a unit.
-> If you need ACID across multiple entities, use a SQL backend ([[MySQL & MariaDB]] /
+> If you need ACID across multiple entities, use a SQL backend ([[MySQL & MariaDB|MySQL-and-MariaDB]] /
 > [[PostgreSQL]] / [[H2]]) or Mongo with a replica set. See [[Transactions]].
 
 Optimistic locking isn't enforced either (local files and in-memory don't enforce it — see
@@ -228,8 +228,8 @@ untouched.
 - [[Quick Start]] — the minimal describe → open → use → close round-trip.
 - [[The Async API]] — the `CompletableFuture` model every call shares.
 - [[Codecs]] — `JacksonYamlCodec` (local-files-only) vs the JSON-required backends; `pretty` JSON.
-- [[Indexing & Queries]] — why declarations are validated even without a real index.
+- [[Indexing & Queries|Indexing-and-Queries]] — why declarations are validated even without a real index.
 - [[Schema Migrations]] — `LocalFileMigration`, `_schema_migrations.json`, forward-only.
-- [[Entities, Keys & Collections]] — the key/collection contract and filename sanitisation.
+- [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key/collection contract and filename sanitisation.
 - [[Transactions]] — why local files opt out, and the backends that don't.
 - [[Moving Data Between Backends]] — migrate a YAML local-file store into SQL/Mongo (codec change).

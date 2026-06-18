@@ -116,14 +116,14 @@ tooling (Compass, `mongosh`, aggregation pipelines) — it isn't a blob you have
 The key is persisted as `key.toString()` and must be a stable, unique string of **≤ 255
 characters** (the value's `equals`/`hashCode` must be consistent). An oversized key makes `save`'s
 future complete exceptionally with `IllegalArgumentException` — see
-[[Entities, Keys & Collections]]. Collection names must match `^[a-zA-Z][a-zA-Z0-9_]*$`.
+[[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must match `^[a-zA-Z][a-zA-Z0-9_]*$`.
 
 ---
 
 ## Indexes are real Mongo indexes
 
 Secondary indexes are **declared, not implicit** — via `@Indexed` on entity fields or manual
-`IndexHint`s on the descriptor (see [[Indexing & Queries]]). On Mongo, each declared hint becomes a
+`IndexHint`s on the descriptor (see [[Indexing & Queries|Indexing-and-Queries]]). On Mongo, each declared hint becomes a
 sibling `_idx_<field>` field populated at save time, with a **real Mongo index** created over it:
 
 ```java
@@ -147,7 +147,7 @@ dropping an index is just editing the descriptor and reopening — no manual `cr
 > 📌 **Note** — querying a field that was **not** declared as an index throws
 > `IllegalArgumentException`, the same as on every backend. Declare it first.
 
-TIMESTAMP index fields are compared as epoch-millis everywhere. See [[Indexing & Queries]] for the
+TIMESTAMP index fields are compared as epoch-millis everywhere. See [[Indexing & Queries|Indexing-and-Queries]] for the
 full `IndexHint` factory table and `Query` semantics.
 
 ---
@@ -224,7 +224,7 @@ migration. See [[Schema Migrations]].
 > you want native BSON sub-documents queryable in Mongo tooling. It gives the same guarantees as the
 > SQL backends — full transactions, enforced optimistic locking, real indexes — with the single
 > caveat that **transactions need a replica set**. If you don't need documents-on-a-server, a SQL
-> backend ([[MySQL & MariaDB]] / [[PostgreSQL]]) or [[H2]] may be simpler to operate.
+> backend ([[MySQL & MariaDB|MySQL-and-MariaDB]] / [[PostgreSQL]]) or [[H2]] may be simpler to operate.
 
 You can migrate live data into or out of Mongo with no code changes — see
 [[Moving Data Between Backends]].
@@ -237,9 +237,9 @@ You can migrate live data into or out of Mongo with no code changes — see
 - [[Quick Start]] — the minimal describe → open → use → close round-trip.
 - [[The Async API]] — the `CompletableFuture` model every call shares.
 - [[Transactions]] — `inTransaction`, scope-bound repositories, the replica-set requirement.
-- [[Indexing & Queries]] — `@Indexed` / `IndexHint`, the `Query` API.
+- [[Indexing & Queries|Indexing-and-Queries]] — `@Indexed` / `IndexHint`, the `Query` API.
 - [[Optimistic Locking]] — `@OptimisticLock`, `OptimisticLockException`, the enforce-vs-degrade matrix.
 - [[Schema Migrations]] — `MongoMigration`, `_schema_migrations`, forward-only.
 - [[Codecs]] — why Mongo requires a JSON codec.
-- [[Entities, Keys & Collections]] — the key/collection contract.
+- [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key/collection contract.
 - [[Moving Data Between Backends]] — copy live data to/from Mongo.

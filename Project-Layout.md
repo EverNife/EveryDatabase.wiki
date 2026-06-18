@@ -54,7 +54,7 @@ consumer's build-time graph. Test: `LibbySmokeTest`.
 
 The **optional add-on**: typed references (`Ref<K, V>`) plus per-type caching managers that sit *in
 front of* `:core`. Depends on `:core` (`api`); in the dual-target Java-8 list. Full guide:
-[[Caching & References]].
+[[Caching & References|Caching-and-References]].
 
 > 📌 **Note** — `:core` must **not** depend on `:manager`. That one-way dependency is why the ref-aware
 > codec lives in the manager module (vended by `RefRegistry.codec(...)`) rather than being baked into
@@ -92,11 +92,11 @@ How the packages map to the docs:
 |---|---|---|
 | *(root)* | the core contract + the `Storages` factory | [[Architecture Overview]] · [[The Async API]] |
 | `codec/` | serialization strategy | [[Codecs]] |
-| `query/` | secondary indexes + queries | [[Indexing & Queries]] |
+| `query/` | secondary indexes + queries | [[Indexing & Queries|Indexing-and-Queries]] |
 | `versioned/` | optimistic locking | [[Optimistic Locking]] |
 | `tx/` | transactional capability | [[Transactions]] |
 | `schema/` | migration capability | [[Schema Migrations]] |
-| `log/` | logging config + sinks | [[Logging & Diagnostics]] |
+| `log/` | logging config + sinks | [[Logging & Diagnostics|Logging-and-Diagnostics]] |
 | `transfer/` | cross-backend copy | [[Moving Data Between Backends]] |
 | `modules/*` | per-backend implementations | [[Choosing a Backend]] and the per-backend pages |
 
@@ -126,7 +126,7 @@ manager/
 └── jackson/                 RefModule, RefSerializer, RefDeserializer, RefCodecs
 ```
 
-See [[Caching & References]] for the runnable guide and the cell/stamp model.
+See [[Caching & References|Caching-and-References]] for the runnable guide and the cell/stamp model.
 
 ---
 
@@ -150,4 +150,4 @@ Running any of these is covered on [[Running the Tests]].
 - [[Running the Tests]] — Docker compose, throwaway DBs, the switches.
 - [[Distribution Flavors]] — the deep comparison of `core` / `standalone` / `libby`.
 - [[Architecture Overview]] — how the root-package types and the capability interfaces fit together.
-- [[Caching & References]] — the `:manager` add-on in full.
+- [[Caching & References|Caching-and-References]] — the `:manager` add-on in full.

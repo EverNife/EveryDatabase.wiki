@@ -181,7 +181,7 @@ CompletableFuture<Void> saveWithRetry(Repository<UUID, Account> repo, UUID id, l
 
 > 💡 **Tip** — using the [manager module][cache], `CachingManager.saveAndCache(...)` auto-evicts the
 > stale cache entry on an `OptimisticLockException` (the exception still propagates) so the next read
-> reloads the current backend state. See [[Caching & References]].
+> reloads the current backend state. See [[Caching & References|Caching-and-References]].
 
 ---
 
@@ -218,8 +218,8 @@ Not every backend enforces the version check. Where it isn't enforced, a version
 - [[CRUD Operations]] — the `save`/`saveAll` upsert semantics versioning layers onto.
 - [[Transactions]] — combine a transaction with versioning for multi-entity atomic updates.
 - [[Choosing a Backend]] — the capability matrix, including which backends enforce versioning.
-- [[Caching & References]] — `saveAndCache` auto-evicts the cache on a lock conflict.
-- [[Gotchas & Pitfalls]] — the H2 silent-degrade trap and the `.versioned()` late-cast trap.
+- [[Caching & References|Caching-and-References]] — `saveAndCache` auto-evicts the cache on a lock conflict.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the H2 silent-degrade trap and the `.versioned()` late-cast trap.
 
 [vtp]: https://github.com/EverNife/EveryDatabase/blob/master/core/src/test/java/br/com/finalcraft/everydatabase/data/VersionedTestPlayer.java
 [cache]: Caching-and-References

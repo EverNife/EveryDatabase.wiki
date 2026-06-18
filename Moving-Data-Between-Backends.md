@@ -239,7 +239,7 @@ data, then point the application at the new backend on restart. A typical run:
 
 1. **Freeze writes.** Put the application in maintenance mode (whitelist / read-only) and flush any
    in-memory caches so the source on disk is the source of truth. (If you use the manager module, this
-   is where you stop write-through traffic — see [[Caching & References]].)
+   is where you stop write-through traffic — see [[Caching & References|Caching-and-References]].)
 2. **Open both storages and `init()` them.** Same `EntityDescriptor`s you use in production.
 3. **Run the transfer with the safety rails on (the defaults):**
 
@@ -272,7 +272,7 @@ data, then point the application at the new backend on restart. A typical run:
 > 📌 **Note** — transfer activity is observable. The `TRANSFER` log topic emits begin / per-collection
 > progress / completion events, and the transfer mirrors those onto the **target** storage's log config.
 > Turn them up with `StorageLogConfig.defaults().level(StorageLogTopic.TRANSFER, StorageLogLevel.INFO)` —
-> see [[Logging & Diagnostics]].
+> see [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ---
 
@@ -282,6 +282,6 @@ data, then point the application at the new backend on restart. A typical run:
 - [[Choosing a Backend]] — pick the source and target; data-at-rest formats and capability matrix.
 - [[Codecs]] — JSON vs YAML, why the two-arg `descriptor` lets you change codec mid-transfer.
 - [[Schema Migrations]] — what `applyTargetMigrations(true)` runs before the copy.
-- [[Logging & Diagnostics]] — the `TRANSFER` topic and how to watch a transfer's progress.
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — the `TRANSFER` topic and how to watch a transfer's progress.
 - [[CRUD Operations]] — the `saveAll` / `exists` semantics the transfer is built on.
-- [[Gotchas & Pitfalls]] — the "future never fails" contract and the default-on safety rails.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the "future never fails" contract and the default-on safety rails.

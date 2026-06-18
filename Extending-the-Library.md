@@ -124,7 +124,7 @@ public final class SmileCodec<V> implements Codec<V> {
 
 ## The manager seam: `RefRegistry.codec(...)` instead of hand-wiring Jackson
 
-If your entities carry `Ref` fields (the [[Caching & References]] add-on), they need a codec that knows how
+If your entities carry `Ref` fields (the [[Caching & References|Caching-and-References]] add-on), they need a codec that knows how
 to write a `Ref` as its key and recover the target type on read. `:core` can't depend on `:manager`, so the
 ref-awareness can't be baked into core's codecs — the manager module provides the thin seam.
 
@@ -164,7 +164,7 @@ ObjectMapper bound = RefCodecs.newMapper(refRegistry);
 > `Ref.of(key, type, null)` (the explicit way to make an *unbound* ref, with a `null` registry) is fine to
 > store (it serializes as just the key) but
 > `resolve()`/`peek()` fail fast. If you build a custom mapper and forget the `RefModule`, your refs round-trip
-> as unbound and won't resolve. See [[Caching & References]].
+> as unbound and won't resolve. See [[Caching & References|Caching-and-References]].
 
 ---
 
@@ -186,7 +186,7 @@ public final class GuildManager extends CachingManager<UUID, Guild> {
 
 The cache internals (the cell/stamp model, LRU store, tombstones) are **not** extension points — they're
 package-private and load-bearing for the concurrency guarantees. Configure behavior through `CacheOptions` and
-`CachePolicy`, not by reaching inside. See [[Caching Managers]] and [[Cache Policies & Freshness]].
+`CachePolicy`, not by reaching inside. See [[Caching Managers]] and [[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
 
 ---
 
@@ -199,7 +199,7 @@ StorageLogSinks.installDefault(event -> myLogger.info(event.format()));
 ```
 
 The default resolves per event: a host sink installed via `installDefault` wins, else SLF4J if present, else a
-no-op. A throwing sink never breaks a storage operation. Full surface on [[Logging & Diagnostics]].
+no-op. A throwing sink never breaks a storage operation. Full surface on [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ---
 
@@ -214,8 +214,8 @@ Be honest about the boundary so you don't build against something that isn't the
 | Make a custom mapper **ref-aware** | ✅ | `new RefModule(registry)` / `RefCodecs.newMapper(registry)` |
 | Name + policy a cache per type | ✅ | subclass `CachingManager` |
 | Route logs anywhere | ✅ | `StorageLogSinks.installDefault(...)` |
-| Add a new **`IndexHint.fieldType`** | ❌ | use the existing types (`string`/`integer`/`bigInt`/`decimal`/`bool`/`timestamp`) — see [[Indexing & Queries]] |
-| Add native **OR** to `Query` | ❌ | union two queries client-side — see [[Indexing & Queries]] |
+| Add a new **`IndexHint.fieldType`** | ❌ | use the existing types (`string`/`integer`/`bigInt`/`decimal`/`bool`/`timestamp`) — see [[Indexing & Queries|Indexing-and-Queries]] |
+| Add native **OR** to `Query` | ❌ | union two queries client-side — see [[Indexing & Queries|Indexing-and-Queries]] |
 | Write a brand-new **backend module** | ⚠️ | not a stable published SPI. The `modules/*` packages (`sql`, `mongo`, `localfile`, `memory`) are internal; subclassing `SqlStorage` for a new dialect works but is unversioned territory — open an issue first. |
 
 > 🧭 **Decision** — need a new **SQL dialect**? The existing pattern is a thin subclass of `SqlStorage`
@@ -230,7 +230,7 @@ Be honest about the boundary so you don't build against something that isn't the
 
 - [[Codecs]] — the built-in `JacksonJsonCodec` (compact / `pretty`) and `JacksonYamlCodec`, and `isJsonCodec` as the backend seam.
 - [[Defining Entities]] — attaching a codec to an `EntityDescriptor`.
-- [[Caching & References]] — the manager add-on and why `RefCodecs` lives in its own module.
-- [[Logging & Diagnostics]] — installing a custom `StorageLogSink`.
-- [[Indexing & Queries]] — the fixed index-type and query surface.
-- [[Design & Internals]] — the idioms (capabilities-as-interfaces, no global registry) these seams follow.
+- [[Caching & References|Caching-and-References]] — the manager add-on and why `RefCodecs` lives in its own module.
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — installing a custom `StorageLogSink`.
+- [[Indexing & Queries|Indexing-and-Queries]] — the fixed index-type and query surface.
+- [[Design & Internals|Design-and-Internals]] — the idioms (capabilities-as-interfaces, no global registry) these seams follow.

@@ -258,8 +258,8 @@ verbosity without touching application code (invalid values are ignored, keeping
 
 - [[Architecture Overview]] — where logging sits relative to `Storage` and `Repository`.
 - [[Moving Data Between Backends]] — the `TRANSFER` topic and watching a transfer's progress.
-- [[Indexing & Queries]] — what the `INDEX` and `QUERY` topics report.
+- [[Indexing & Queries|Indexing-and-Queries]] — what the `INDEX` and `QUERY` topics report.
 - [[Schema Migrations]] — what the `MIGRATION` topic reports.
 - [[Distribution Flavors]] — SLF4J is optional and `compileOnly`; how the flavors handle it.
-- [[Concurrency & Threading]] — events fire on the async executor; sinks must be thread-safe.
-- [[Gotchas & Pitfalls]] — the ERROR floor, `mute` ≠ silent, `installDefault` is global.
+- [[Concurrency & Threading|Concurrency-and-Threading]] — events fire on the async executor; sinks must be thread-safe.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the ERROR floor, `mute` ≠ silent, `installDefault` is global.

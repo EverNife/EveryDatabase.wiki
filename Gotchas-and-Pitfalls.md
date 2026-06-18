@@ -88,7 +88,7 @@ filename) and matched by `equals`/`hashCode` (InMemory and the manager cache). S
 An oversized key isn't silently truncated — `save`/`saveAll` reject it: the returned future completes
 exceptionally with `IllegalArgumentException`, before the key reaches storage.
 
-→ [[Entities, Keys & Collections]]
+→ [[Entities, Keys & Collections|Entities-Keys-and-Collections]]
 
 ---
 
@@ -111,7 +111,7 @@ that works there keeps working when you swap in SQL or Mongo.
 repo.query(Query.eq("nickname", "Al")).join();   // ⚠️ throws unless "nickname" is an index
 ```
 
-→ [[Indexing & Queries]]
+→ [[Indexing & Queries|Indexing-and-Queries]]
 
 ---
 
@@ -119,7 +119,7 @@ repo.query(Query.eq("nickname", "Al")).join();   // ⚠️ throws unless "nickna
 
 `Query.and(...)` is the only combinator — conditions are intersected (AND). For OR, run two queries and
 union the results client-side. `Query.range(...)` bounds are **inclusive**, and `null` means an open
-end. → [[Indexing & Queries]]
+end. → [[Indexing & Queries|Indexing-and-Queries]]
 
 ---
 
@@ -150,7 +150,7 @@ refRegistry.ref(id, Guild.class).resolve();     // ✅ bound
 Ref.of(id, Guild.class, refRegistry).resolve(); // ✅ bound
 ```
 
-Refs read back through a `refRegistry.codec(...)` codec are bound automatically. → [[Caching & References]]
+Refs read back through a `refRegistry.codec(...)` codec are bound automatically. → [[Caching & References|Caching-and-References]]
 
 ---
 
@@ -162,7 +162,7 @@ what lets two subsystems register a manager for the **same** entity type on **di
 without colliding — but it means you must wire your codecs and managers through *your* registry.
 Resolving a ref whose type has no manager **in that registry** fails fast ("No RefResolver registered").
 
-→ [[Caching & References]] · [[Caching Managers]]
+→ [[Caching & References|Caching-and-References]] · [[Caching Managers]]
 
 ---
 
@@ -170,7 +170,7 @@ Resolving a ref whose type has no manager **in that registry** fails fast ("No R
 
 When you use a `CachingManager`, prefer `saveAndCache(...)` / `deleteAndEvict(...)`. The plain
 `repository().save(...)` / `delete(...)` hit the backend but leave the cached cell behind — a memoized
-`Ref` keeps serving the old value. → [[Caching & References]]
+`Ref` keeps serving the old value. → [[Caching & References|Caching-and-References]]
 
 ---
 
@@ -179,7 +179,7 @@ When you use a `CachingManager`, prefer `saveAndCache(...)` / `deleteAndEvict(..
 Cached entries are held by **strong** references. An expired-but-untouched entry under
 `CachePolicy.ttl(...)` is *not* GC-eligible until it's overwritten or evicted. Bound memory with
 `CacheOptions.maxSize` (LRU) and/or call `purgeExpired()` periodically — don't expect TTL alone to free
-memory. → [[Cache Policies & Freshness]]
+memory. → [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
 
 ---
 
@@ -195,8 +195,8 @@ iterate `report.errors()` — a successfully-completed future does not mean a su
 
 ## See also
 
-- [[FAQ / Troubleshooting]] — these traps as "exception → cause → fix".
+- [[FAQ / Troubleshooting|FAQ]] — these traps as "exception → cause → fix".
 - [[API Cheat Sheet]] — the full surface at a glance.
 - [[Glossary]] — terms used above (descriptor, codec, capability, bound ref…).
 - [[The Async API]] — how exceptional completion surfaces (`CompletionException` cause).
-- [[Dependency Versions & Overrides]] — the H2 1.x↔2.x file-format trap.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the H2 1.x↔2.x file-format trap.

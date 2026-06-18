@@ -38,7 +38,7 @@ var mem   = Storages.createInMemory();
 > ⚠️ **Gotcha** — the generic `Storages.create(StorageConfig)` dispatches by config type, but **any
 > `SqlConfig` always picks the MySQL/MariaDB dialect**. For PostgreSQL or H2 you must call
 > `createPostgreSQL` / `createH2` explicitly — they share the same `SqlConfig` class, so the generic
-> factory can't tell them apart. See [[Gotchas & Pitfalls]].
+> factory can't tell them apart. See [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].
 
 ---
 
@@ -70,7 +70,7 @@ A few rows deserve a footnote:
   MySQL/MariaDB, PostgreSQL, and MongoDB**. H2 deliberately opts out: a versioned descriptor on H2
   silently degrades to plain upsert (never throws `OptimisticLockException`, never fails at
   startup). Local files and in-memory don't enforce it either.
-- **Indexes** ([[Indexing & Queries]]) are declared, never implicit. Local files have **no real
+- **Indexes** ([[Indexing & Queries|Indexing-and-Queries]]) are declared, never implicit. Local files have **no real
   index** — they answer queries with a correct-but-slow full scan, yet they still **reject an
   undeclared query field with `IllegalArgumentException` like every other backend**, so a query that
   works on local files keeps working when you swap to SQL.
@@ -130,7 +130,7 @@ no code changes, source untouched.
 
 Each backend page covers its config, construction modes, and dialect quirks:
 
-- [[MySQL & MariaDB]] — `SqlConfig`, HikariCP `PoolTuning`, native JSON column.
+- [[MySQL & MariaDB|MySQL-and-MariaDB]] — `SqlConfig`, HikariCP `PoolTuning`, native JSON column.
 - [[PostgreSQL]] — `createPostgreSQL` (not the generic `create`), JSON column.
 - [[H2]] — mem / file / tcp URLs, the no-optimistic-locking opt-out, the 1.x↔2.x file-format warning.
 - [[MongoDB]] — `MongoConfig`, replica-set transactions, BSON storage.
@@ -143,8 +143,8 @@ Each backend page covers its config, construction modes, and dialect quirks:
 
 - [[Quick Start]] — the minimal end-to-end with a chosen backend.
 - [[The Async API]] — the `CompletableFuture` model every backend shares.
-- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries]] · [[Optimistic Locking]] — the
+- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] — the
   capabilities the matrix references.
 - [[Codecs]] — JSON-required vs YAML-capable backends.
 - [[Moving Data Between Backends]] — migrate live data across any two backends.
-- [[Gotchas & Pitfalls]] — the `create()` MySQL-dialect default, H2 no-versioning, JSON-codec rule.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the `create()` MySQL-dialect default, H2 no-versioning, JSON-codec rule.

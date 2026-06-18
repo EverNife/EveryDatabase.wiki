@@ -45,12 +45,12 @@ Four required pieces: the **types** (in `builder`), the **collection**, the **ke
 | `.collection(String)` | ✅ | the logical collection/table/directory name (validated — see below) |
 | `.keyExtractor(Function<V, K>)` | ✅ | how to read an entity's key |
 | `.codec(Codec<V>)` | ✅ | the serialization strategy |
-| `.index(IndexHint)` | optional | a manual secondary index (see [[Indexing & Queries]]) |
+| `.index(IndexHint)` | optional | a manual secondary index (see [[Indexing & Queries|Indexing-and-Queries]]) |
 | `.version(getter, setter)` / `.versioned()` | optional | optimistic locking (see [[Optimistic Locking]]) |
 | `.build()` | ✅ | validates, scans annotations, returns the immutable descriptor |
 
 `build()` does more than assemble fields: it scans the entity class for `@Indexed` and
-`@OptimisticLock` annotations and merges them in. Those two are covered on [[Indexing & Queries]] and
+`@OptimisticLock` annotations and merges them in. Those two are covered on [[Indexing & Queries|Indexing-and-Queries]] and
 [[Optimistic Locking]]; this page focuses on the four essentials.
 
 ---
@@ -110,7 +110,7 @@ neither stable across runs nor value-based.
 > .keyExtractor(s -> new SettingKey(s.getScope(), s.getName()))
 > ```
 > The whole key contract (the 255-char limit, the dual persistence) is also detailed on
-> [[Entities, Keys & Collections]].
+> [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 
 ---
 
@@ -180,8 +180,8 @@ Repository<UUID, PlayerData> onMongo  = mongoStorage.repository(PLAYERS);   // s
 ## See also
 
 - [[Quick Start]] — the descriptor in a full save/find/close flow.
-- [[Entities, Keys & Collections]] — the deep dive on the key contract and collection regex.
+- [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the deep dive on the key contract and collection regex.
 - [[Codecs]] — `Codec<V>` SPI, JSON vs YAML, `isJsonCodec()`, custom codecs.
-- [[Indexing & Queries]] — `@Indexed` and manual `IndexHint` on the builder.
+- [[Indexing & Queries|Indexing-and-Queries]] — `@Indexed` and manual `IndexHint` on the builder.
 - [[Optimistic Locking]] — `@OptimisticLock`, `.versioned()`, `.version(getter, setter)`.
 - [[Choosing a Backend]] — which engines accept which codecs and capabilities.

@@ -115,7 +115,7 @@ column** — not an escaped string — so rows stay queryable and readable in st
 SELECT storage_key, storage_data FROM players;   -- storage_data is real JSON
 ```
 
-Declared indexes ([[Indexing & Queries]]) are materialized into a real `_idx_<field>` column
+Declared indexes ([[Indexing & Queries|Indexing-and-Queries]]) are materialized into a real `_idx_<field>` column
 (dots → underscores) with a B-tree behind it, populated at save time. Adding a new `@Indexed` field
 to an existing table auto-`ALTER`s the column in and backfills it from existing rows; removing one
 drops it — all reconciled the next time the repository is opened.
@@ -133,7 +133,7 @@ MySQL/MariaDB implements **every** optional capability, all enforced:
 - ✅ [[Transactions]] — `inTransaction(scope -> ...)` over a single shared connection.
 - ✅ [[Schema Migrations]] — `register(new SqlMigration(){...}).migrate()`; applied versions tracked
   in `_schema_migrations`. Write migrations to be **idempotent** — DDL implicitly commits here.
-- ✅ [[Indexing & Queries]] — native column + B-tree per declared index.
+- ✅ [[Indexing & Queries|Indexing-and-Queries]] — native column + B-tree per declared index.
 - ✅ [[Optimistic Locking]] — the version check is **enforced** (a stale write throws
   `OptimisticLockException`).
 
@@ -143,9 +143,9 @@ MySQL/MariaDB implements **every** optional capability, all enforced:
 
 - [[Choosing a Backend]] — the full capability matrix and decision guide.
 - [[PostgreSQL]] · [[H2]] — the other SQL dialects (different quoting / column type / upsert).
-- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries]] · [[Optimistic Locking]] — the
+- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] — the
   capabilities this backend supports.
 - [[The Async API]] — the `CompletableFuture` model.
 - [[Codecs]] — why a JSON codec is required here.
-- [[Dependency Versions & Overrides]] — driver, HikariCP, and Java-floor versions.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — driver, HikariCP, and Java-floor versions.
 - [[Distribution Flavors]] — why the MySQL driver isn't in the standalone jar.

@@ -23,7 +23,7 @@ That push goes to the **wiki repository**, not to the main project. The two are 
 separately — see below.
 
 > 📌 **Note** — page conventions (page shape, the four callout markers, code rules, English-only) are
-> summarised below — follow them. [[Caching & References]] is the gold-standard example page to imitate for
+> summarised below — follow them. [[Caching & References|Caching-and-References]] is the gold-standard example page to imitate for
 > voice and depth.
 
 ---
@@ -125,7 +125,7 @@ git commit -m "Bump wiki submodule"
 
 Don't reinvent the page style. The authoritative example is:
 
-- **[[Caching & References]]** — the flagship worked example; match its voice, callout use, and
+- **[[Caching & References|Caching-and-References]]** — the flagship worked example; match its voice, callout use, and
   See-also block.
 
 The conventions in brief:
@@ -134,7 +134,7 @@ The conventions in brief:
   expansion with focused snippets, gotchas inline, and a `## See also` block of `[[links]]`.
 - **Callouts** (exact markers): `> 💡 **Tip** — …`, `> 📌 **Note** — …`, `> ⚠️ **Gotcha** — …`,
   `> 🧭 **Decision** — …`.
-- **Versions live in exactly one page** — [[Dependency Versions & Overrides]]. Pin artifact
+- **Versions live in exactly one page** — [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]]. Pin artifact
   coordinates to **1.0.1**, but never restate a dependency version elsewhere; link there instead.
 - **English only**, matching the codebase convention.
 
@@ -144,4 +144,4 @@ The conventions in brief:
 
 - [[Building from Source]] — the build the wiki documents.
 - [[Running the Tests]] · [[Project Layout]] — the sibling Contributing pages.
-- [[Dependency Versions & Overrides]] — the single home for version numbers.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the single home for version numbers.

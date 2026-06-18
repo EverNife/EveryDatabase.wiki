@@ -45,7 +45,7 @@ Typed builders return concrete types, so capability interfaces are reachable wit
 | `Storages.create(StorageConfig)` | `Storage` | dispatches by config type |
 
 > ⚠️ **Gotcha** — `Storages.create(SqlConfig)` **always** picks the MySQL/MariaDB dialect. For
-> PostgreSQL or H2 call `createPostgreSQL` / `createH2` explicitly. See [[Gotchas & Pitfalls]] and
+> PostgreSQL or H2 call `createPostgreSQL` / `createH2` explicitly. See [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] and
 > [[Choosing a Backend]].
 
 ---
@@ -78,7 +78,7 @@ CompletableFuture<Boolean> health();
 | `findBy(String fieldPath, Object value)` | `CompletableFuture<List<V>>` | declared index only |
 | `query(Query query)` | `CompletableFuture<List<V>>` | declared indexes only |
 
-See [[CRUD Operations]] and [[Indexing & Queries]].
+See [[CRUD Operations]] and [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 
@@ -114,7 +114,7 @@ EntityDescriptor.builder(Class<K> keyType, Class<V> type)   // keyType is FIRST
 
 Order helpers: `IndexHint.descending(path)`, `hint.asDescending()` / `.asAscending()`.
 `@Indexed(path = "...", type = String.class, order = IndexHint.Order.DESCENDING)` on a field is merged
-by `build()`. See [[Indexing & Queries]].
+by `build()`. See [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 
@@ -133,7 +133,7 @@ repo.query(Query.eq("world", "world_nether")
 ```
 
 > ⚠️ **Gotcha** — querying an **undeclared** field throws `IllegalArgumentException` on every backend,
-> LocalFile included. Union two queries client-side for OR. See [[Indexing & Queries]].
+> LocalFile included. Union two queries client-side for OR. See [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 
@@ -227,7 +227,7 @@ StorageLogSinks.installDefault(event -> logger.info(event.format()));   // host 
 ```
 
 Topics: `LIFECYCLE` `SCHEMA` `INDEX` `MIGRATION` `WRITE` `DELETE` `READ` `QUERY` `TRANSACTION`
-`TRANSFER` `HEALTH`. CLI: `-Deverydatabase.log.level=info|debug|trace`. See [[Logging & Diagnostics]].
+`TRANSFER` `HEALTH`. CLI: `-Deverydatabase.log.level=info|debug|trace`. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ---
 
@@ -262,14 +262,14 @@ per-ref overridable) — `CacheOptions.builder().policy(...).maxSize(n).build()`
 `@RefPolicy(ttlSeconds = …, noCache = …)` per field.
 
 > ⚠️ **Gotcha** — a bare `Ref.of(key, type, null)` is **unbound**: fine to store (writes just the key),
-> but `resolve()`/`peek()` fail fast until bound to a registry. See [[Caching & References]].
+> but `resolve()`/`peek()` fail fast until bound to a registry. See [[Caching & References|Caching-and-References]].
 
 ---
 
 ## See also
 
 - [[The Async API]] — the `CompletableFuture` model every call shares.
-- [[CRUD Operations]] · [[Indexing & Queries]] · [[Optimistic Locking]] · [[Transactions]] · [[Schema Migrations]].
+- [[CRUD Operations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] · [[Transactions]] · [[Schema Migrations]].
 - [[Codecs]] · [[Defining Entities]] · [[Choosing a Backend]].
-- [[Caching & References]] — the manager add-on in full.
-- [[Gotchas & Pitfalls]] · [[FAQ / Troubleshooting]] · [[Glossary]] · [[Dependency Versions & Overrides]].
+- [[Caching & References|Caching-and-References]] — the manager add-on in full.
+- [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] · [[FAQ / Troubleshooting|FAQ]] · [[Glossary]] · [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].

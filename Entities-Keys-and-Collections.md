@@ -121,7 +121,7 @@ that collides with a different key. Reads aren't validated: an oversized key sim
 > 📌 **Note** — the rejection is an *exceptional future*, not a synchronous throw, matching the
 > library's error-propagation contract. See [[The Async API]].
 
-> 💡 **Tip** — when a key is used inside a `Ref` (the [[Caching & References|manager module]]) it
+> 💡 **Tip** — when a key is used inside a `Ref` (the [[Caching & References|Caching-and-References]]) it
 > additionally has to be JSON-(de)serializable, since the `Ref` persists as just that key. `UUID`,
 > `String`, `Long`, `Integer`, and `record`s all satisfy that too.
 
@@ -165,7 +165,7 @@ only LocalFile accepts YAML. That seam is its own page — see [[Codecs]].
 
 > 📌 **Note** — the entity's *indexed* fields are a separate concern: declare them with `@Indexed`
 > or `IndexHint` on the descriptor and the backend materialises queryable index columns/fields
-> alongside the payload. See [[Indexing & Queries]].
+> alongside the payload. See [[Indexing & Queries|Indexing-and-Queries]].
 
 ---
 
@@ -194,6 +194,6 @@ canonical reference for a keyed, indexed entity.
 - [[Codecs]] — choosing a serialization format and the JSON-vs-YAML backend seam.
 - [[Architecture Overview]] — where descriptors, storages, and repositories fit.
 - [[The Async API]] — why the oversized-key rejection arrives as an exceptional future.
-- [[Indexing & Queries]] — declaring queryable fields on the descriptor.
+- [[Indexing & Queries|Indexing-and-Queries]] — declaring queryable fields on the descriptor.
 - [[CRUD Operations]] — using the repository the descriptor produces.
-- [[Caching & References]] — keys inside a `Ref` (the manager add-on).
+- [[Caching & References|Caching-and-References]] — keys inside a `Ref` (the manager add-on).

@@ -127,7 +127,7 @@ Two recurring causes worth knowing follow this exact path:
 
 - **Oversized key** — a key whose `toString()` exceeds 255 chars makes `save`/`saveAll` complete
   exceptionally with `IllegalArgumentException`, *before* anything reaches storage. See
-  [[Entities, Keys & Collections]].
+  [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 - **Optimistic-lock conflict** — a stale versioned update completes exceptionally with
   `OptimisticLockException` (as the `CompletionException` cause). See [[Optimistic Locking]].
 
@@ -158,7 +158,7 @@ the backend I/O execute.
 > *inside* a task already running on this executor parks a pool thread while it waits. If every pool
 > thread blocks that way, the futures they're waiting for can never run — a classic pool-starvation
 > deadlock. Compose with `thenCompose` instead of nesting `.join()` calls inside async work. On Java
-> 21+ virtual threads make this a non-issue. More in [[Concurrency & Threading]].
+> 21+ virtual threads make this a non-issue. More in [[Concurrency & Threading|Concurrency-and-Threading]].
 
 ---
 
@@ -189,5 +189,5 @@ handler, `main`, a test) has to wait for the result.
 - [[CRUD Operations]] — the operations that return these futures.
 - [[Transactions]] — `inTransaction` and the rollback-on-exceptional-future contract.
 - [[Optimistic Locking]] — `OptimisticLockException` as a `CompletionException` cause.
-- [[Concurrency & Threading]] — `StorageExecutors`, virtual threads, the blocking caveat.
+- [[Concurrency & Threading|Concurrency-and-Threading]] — `StorageExecutors`, virtual threads, the blocking caveat.
 - [[Moving Data Between Backends]] — the deliberate exception to "futures fail on error".

@@ -129,11 +129,11 @@ In composition, use `exceptionally(...)` / `handle(...)` instead of try/catch. F
 - **Repositories are cached and shared.** `storage.repository(sameDescriptor)` returns the *same* object;
   it's safe to share across threads.
 - **Log sinks run on the executor.** Events fire from worker threads, so a custom `StorageLogSink` (and a
-  host sink from `installDefault`) must be thread-safe. See [[Logging & Diagnostics]].
+  host sink from `installDefault`) must be thread-safe. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 - **Your entities are not synchronized by the library.** If you hand the same mutable entity instance to
   concurrent operations, that's on you. With the manager module's cache, the identity map hands out one
   shared instance per key — coordinate writes through `saveAndCache` or single-writer discipline (see
-  [[Caching & References]]).
+  [[Caching & References|Caching-and-References]]).
 
 ---
 
@@ -141,7 +141,7 @@ In composition, use `exceptionally(...)` / `handle(...)` instead of try/catch. F
 
 - [[The Async API]] — the `CompletableFuture` model, composition, and exceptional completion in full.
 - [[Transactions]] — why scope work must compose (never `.join()`) on the fallback pool.
-- [[Logging & Diagnostics]] — events fire on worker threads; sinks must be thread-safe.
-- [[Caching & References]] — the cache's identity map and shared-instance concurrency notes.
+- [[Logging & Diagnostics|Logging-and-Diagnostics]] — events fire on worker threads; sinks must be thread-safe.
+- [[Caching & References|Caching-and-References]] — the cache's identity map and shared-instance concurrency notes.
 - [[Moving Data Between Backends]] — `StorageTransfer.execute()` runs on the same executor.
-- [[Dependency Versions & Overrides]] — the Java 8 runtime floor that makes the reflective virtual-thread probe necessary.
+- [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the Java 8 runtime floor that makes the reflective virtual-thread probe necessary.

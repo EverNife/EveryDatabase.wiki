@@ -29,14 +29,14 @@ Then dive into whatever you need from **Working with Data** or the **Manager Mod
 | You want to… | Go to |
 |---|---|
 | Read & write entities | [[CRUD Operations]] |
-| Secondary-index & query fields | [[Indexing & Queries]] |
+| Secondary-index & query fields | [[Indexing & Queries|Indexing-and-Queries]] |
 | Guard against concurrent writers | [[Optimistic Locking]] |
 | Run atomic units of work | [[Transactions]] |
 | Evolve your schema safely | [[Schema Migrations]] |
 | Pick the right engine | [[Choosing a Backend]] |
-| Cache hot data & reference entities across collections/databases | [[Caching & References]] |
+| Cache hot data & reference entities across collections/databases | [[Caching & References|Caching-and-References]] |
 | Move data between backends | [[Moving Data Between Backends]] |
-| See what the library is logging | [[Logging & Diagnostics]] |
+| See what the library is logging | [[Logging & Diagnostics|Logging-and-Diagnostics]] |
 
 ## Pick a backend
 
@@ -56,15 +56,15 @@ short version:
 
 ## The manager add-on
 
-The optional **[[everydatabase-manager|Caching & References]]** module adds typed references
+The optional **[[everydatabase-manager|Caching-and-References]]** module adds typed references
 (`Ref<K, V>`) and per-type caching *in front of* the core — including the flagship
-**[[One Entity, Many Databases]]** pattern, where a single entity fans out across MySQL, Postgres,
+**[[One Entity, Many Databases|One-Entity-Many-Databases]]** pattern, where a single entity fans out across MySQL, Postgres,
 Mongo, H2, files and memory at once.
 
 ## Reference & help
 
-- **[[Dependency Versions & Overrides]]** — versions, Java floors, override recipes.
-- **[[Gotchas & Pitfalls]]** — the traps worth knowing before you hit them.
+- **[[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]]** — versions, Java floors, override recipes.
+- **[[Gotchas & Pitfalls|Gotchas-and-Pitfalls]]** — the traps worth knowing before you hit them.
 - **[[FAQ]]** — common errors → cause → fix.
 - **[[Glossary]]** — descriptor, codec, cell, tombstone, capability…
 
