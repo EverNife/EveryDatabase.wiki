@@ -14,7 +14,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1' // Only this one is necessary
+   // implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.1' // Separated module to handle cache and references
 }
 ```
 
@@ -40,24 +41,12 @@ descriptor.
 
 ---
 
-## The two flavors at a glance
+## Flavors
 
-Same group (`br.com.finalcraft.everydatabase`), same version (`1.0.1`), same public API. Same default
-dependency set too — HikariCP, Jackson (`databind` + `yaml`), the MongoDB driver, H2, and the
-MySQL + PostgreSQL JDBC drivers. They only differ in **packaging**.
-
-| Flavor | Artifact | How deps reach you | Pick it when… |
-|---|---|---|---|
-| **Core** *(recommended)* | `everydatabase-core` | normal POM dependencies | you control your build and want to override/exclude versions the normal way |
-| **Libby** | `everydatabase-libby` | downloaded at runtime via [Libby](https://github.com/AlessioDP/libby) | you want a tiny jar and are fine fetching the set at first launch |
-
-> 🧭 **Decision** — start with **core** unless you have a concrete packaging reason not to. Reach for
-> **libby** when jar size matters more than first-launch network access. The full comparison — the POM
-> scopes, the GPL/MySQL note, libby bundles — is on [[Distribution Flavors]].
-
----
-
-## Flavor details (one paragraph each)
+| Flavor                   | Artifact                | How deps reach you | Pick it when… |
+|--------------------------|-------------------------|---|---|
+| **Core** *(recommended)* | `everydatabase-core`    | normal POM dependencies | you control your build and want to override/exclude versions the normal way |
+| **Libby**                | `everydatabase-libby`   | downloaded at runtime via [Libby](https://github.com/AlessioDP/libby) | you want a tiny jar and are fine fetching the set at first launch |
 
 ### `everydatabase-core` — recommended
 
@@ -91,8 +80,7 @@ EveryDatabaseDependencies.loadAll(manager);   // then use Storages normally
 
 ## Adding the manager add-on (optional)
 
-Typed references between entities and per-type caching live in a separate, optional artifact. It does
-**not** pull `everydatabase-core` in transitively — add **both** explicitly (the manager *on top of* a
+Typed references between entities and per-type caching live in a separate, optional artifact. Add **both** explicitly (the manager *on top of* a
 core flavor):
 
 ```groovy
@@ -100,7 +88,7 @@ implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.1'
 implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1'
 ```
 
-It's a feature layer, not a third flavor — see [[Caching & References|Caching-and-References]].
+It's an extra feature layer — see [[Caching & References|Caching-and-References]].
 
 ---
 

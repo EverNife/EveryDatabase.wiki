@@ -2,6 +2,10 @@
 
 ### Basic Usage
 
+- The entire lifecycle of the project is: **describe → open → use → close.**
+- Everything between `init()` and `close()` is backend-agnostic.
+- We use POJO (Plain Old Java Object) as entity contracts.
+
 ```java
 import br.com.finalcraft.everydatabase.*;
 import br.com.finalcraft.everydatabase.codec.JacksonJsonCodec;
@@ -18,7 +22,7 @@ public class PlayerEntity { // POJO (Plain Old Java Object)
   private UUID uuid;
   private String name;
   private int score;
-  private SomeInnerData innerData; // POJO Another Pojo
+  private SomeInnerData innerData; // Another POJO
 }
 
 // 2. Create an EntityDescriptor for the Entity.
@@ -53,9 +57,7 @@ long total = repo.count().join();                         // -> 1
 storage.close().join();
 ```
 
-- That's the entire lifecycle: **describe → open → use → close.** 
-- Everything between `init()` and
-`close()` is backend-agnostic.
+
 
 ---
 
