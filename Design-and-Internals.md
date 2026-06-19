@@ -20,12 +20,12 @@ the extensive Javadoc — and the highlights are summarised here.
 | Subsystem | Status | Why it's built this way |
 |---|---|---|
 | **Refs & managers** (`manager/`, `manager/README.md`) | Implemented | The `everydatabase-manager` add-on: why refs and caching are a separate façade module, the three decoupled concerns (serialization / type recovery / resolution), the cell + monotonic-stamp + tombstone model, and the **per-context `RefRegistry`** (no global registry). |
-| **Distribution modules** (`core/build.gradle`, `standalone/build.gradle`) | Binding | The three distribution flavors (`core` / `standalone` / `libby`): the dependency-scope decisions, the standalone relocation map, the **GPL MySQL-driver exclusion** from the fat jar, the `slf4j` *not-relocated* decision, and why `libby`'s POM excludes core's transitive set. |
+| **Distribution modules** (`core/build.gradle`, `libby/build.gradle`) | Binding | The two distribution flavors (`core` / `libby`): the dependency-scope decisions, the **GPL MySQL-driver handling** (POM metadata in `core`, runtime download in `libby` — never bundled), the `slf4j` `compileOnly` decision, and why `libby`'s POM excludes core's transitive set. |
 | **Storage logging** (`log/` package) | Binding | The logging subsystem: the silent-by-default policy with an **unsuppressible ERROR floor**, the topic/level model, the privacy defaults (counts/durations, never content), the sink-resolution order, and the implementation checklist of which ops emit. |
 | **This wiki** | Proposed | This wiki itself: taxonomy, page inventory, the source-of-truth hierarchy (README sells, wiki teaches, Javadoc specifies), and the callout/code/language conventions every page follows. |
 
 > 📌 **Note** — read each rationale next to the implementation it governs: the distribution decisions next to
-> `standalone/build.gradle` and `core/build.gradle`, the logging decisions next to the `log/` package, and the
+> `core/build.gradle` and `libby/build.gradle`, the logging decisions next to the `log/` package, and the
 > refs/caching rationale next to `manager/README.md`.
 
 ---
@@ -136,7 +136,7 @@ silently rot.
 
 - [[Architecture Overview]] — the `Storage` / `Repository` / `EntityDescriptor` / `Codec` / `Storages` surface and the capability idiom in context.
 - [[The Async API]] — the `CompletableFuture` model that pervades the whole library.
-- [[Distribution Flavors]] — the flavor/relocation/GPL decisions and their rationale.
+- [[Distribution Flavors]] — the flavor and GPL/MySQL decisions and their rationale.
 - [[Logging & Diagnostics|Logging-and-Diagnostics]] — the logging subsystem and its rationale.
 - [[Caching & References|Caching-and-References]] — the `everydatabase-manager` add-on and its cell/stamp model.
 - [[Extending the Library]] — the seams that *are* meant to be extended.

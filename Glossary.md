@@ -143,11 +143,9 @@ that can't be set per reference. `@RefPolicy(ttlSeconds = …, noCache = …)` o
 
 ### Flavor
 
-One of the three packagings of the same code/API: **`everydatabase-core`** (recommended; full deps as
-normal POM dependencies), **`everydatabase-standalone`** (fat jar, deps shaded + relocated under
-`br.com.finalcraft.everydatabase.libs.*`, MySQL driver not bundled), **`everydatabase-libby`** (runtime
-download via Libby). The **`everydatabase-manager`** add-on is a *feature module*, not a flavor. →
-[[Distribution Flavors]]
+One of the two packagings of the same code/API: **`everydatabase-core`** (recommended; full deps as
+normal POM dependencies) and **`everydatabase-libby`** (runtime download via Libby). The
+**`everydatabase-manager`** add-on is a *feature module*, not a flavor. → [[Distribution Flavors]]
 
 ---
 

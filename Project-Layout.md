@@ -1,7 +1,7 @@
 # Project Layout
 
-**What this page covers:** the repository's module map — the four Gradle modules
-(`core` / `standalone` / `libby` / `manager`) and what each produces — plus the package tree inside
+**What this page covers:** the repository's module map — the three Gradle modules
+(`core` / `libby` / `manager`) and what each produces — plus the package tree inside
 `:core` so you can find any feature fast.
 
 ---
@@ -11,19 +11,18 @@
 ```
 EveryDatabase/
 ├── core/         everydatabase-core       the library + every backend (RECOMMENDED flavor)
-├── standalone/   everydatabase-standalone fat jar — deps shaded & relocated, NO sources
 ├── libby/        everydatabase-libby      runtime-download coordinator (thin)
 ├── manager/      everydatabase-manager    OPTIONAL add-on: typed refs + caching
 ├── docker-compose.yml                     MariaDB / PostgreSQL / MongoDB for the integration suites
-└── wiki/                                  this developer wiki (a git submodule)
+└── wiki/                                  this developer wiki
 ```
 
-All four modules publish under group `br.com.finalcraft.everydatabase`, version **1.0.1**. The Gradle
-paths are `:core`, `:standalone`, `:libby`, `:manager` (declared in `settings.gradle`).
+All three modules publish under group `br.com.finalcraft.everydatabase`, version **1.0.1**. The Gradle
+paths are `:core`, `:libby`, `:manager` (declared in `settings.gradle`).
 
-> 🧭 **Decision** — `core`, `standalone`, and `libby` are **three packagings of the same code** (pick
-> exactly one as a consumer — see [[Distribution Flavors]] and [[Installation]]). `manager` is a
-> **separate optional feature layer**, not a flavor: you add it *on top of* a core flavor.
+> 🧭 **Decision** — `core` and `libby` are **two packagings of the same code** (pick exactly one as a
+> consumer — see [[Distribution Flavors]] and [[Installation]]). `manager` is a **separate optional
+> feature layer**, not a flavor: you add it *on top of* a core flavor.
 
 ---
 
@@ -34,13 +33,6 @@ paths are `:core`, `:standalone`, `:libby`, `:manager` (declared in `settings.gr
 The library itself, the **recommended** flavor: all production code, with every backend dependency
 declared as a normal POM dependency. This is the only module with the full source tree; the others
 package or extend it. Compiled to **Java 8 bytecode** via the Jabel dual-target ([[Building from Source]]).
-
-### `standalone/` — `everydatabase-standalone`
-
-A **packaging-only** module — it has **no Java sources**. It shades `:core` plus the heavy
-dependencies into one fat jar, relocated under `br.com.finalcraft.everydatabase.libs.*`, with **zero**
-transitive deps. The MySQL driver is deliberately **not** bundled (GPL). Its one test is
-`StandaloneSmokeTest`, run against the shadow jar.
 
 ### `libby/` — `everydatabase-libby`
 
@@ -53,8 +45,9 @@ consumer's build-time graph. Test: `LibbySmokeTest`.
 ### `manager/` — `everydatabase-manager`
 
 The **optional add-on**: typed references (`Ref<K, V>`) plus per-type caching managers that sit *in
-front of* `:core`. Depends on `:core` (`api`); in the dual-target Java-8 list. Full guide:
-[[Caching & References|Caching-and-References]].
+front of* `:core`. Depends on `:core` (`compileOnly` — kept out of the published POM, so a consumer
+adds **both** `everydatabase-manager` and `everydatabase-core` explicitly); in the dual-target Java-8
+list. Full guide: [[Caching & References|Caching-and-References]].
 
 > 📌 **Note** — `:core` must **not** depend on `:manager`. That one-way dependency is why the ref-aware
 > codec lives in the manager module (vended by `RefRegistry.codec(...)`) rather than being baked into
@@ -136,7 +129,7 @@ See [[Caching & References|Caching-and-References]] for the runnable guide and t
   `AbstractTransactionalStorageTest`, `AbstractVersionedStorageTest`), per-backend concrete classes,
   the `@Tag("stress")` suites, and shared helpers in `testutil/` (`ThrowawayDatabaseSupport`,
   `DotEnvTestUtil`, `CapturingSink`). Test entities are in `data/`.
-- `:standalone` has `StandaloneSmokeTest` (runs against the fat jar only); `:libby` has `LibbySmokeTest`.
+- `:libby` has `LibbySmokeTest`.
 - `:manager` tests run on the embedded backends, with entities under `testdata/` and
   `testdata.multibackend/`.
 
@@ -148,6 +141,6 @@ Running any of these is covered on [[Running the Tests]].
 
 - [[Building from Source]] — JDK 25 launcher, the Jabel dual-target, `gradlew` tasks.
 - [[Running the Tests]] — Docker compose, throwaway DBs, the switches.
-- [[Distribution Flavors]] — the deep comparison of `core` / `standalone` / `libby`.
+- [[Distribution Flavors]] — the deep comparison of `core` / `libby`.
 - [[Architecture Overview]] — how the root-package types and the capability interfaces fit together.
 - [[Caching & References|Caching-and-References]] — the `:manager` add-on in full.

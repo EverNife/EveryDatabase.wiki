@@ -1,15 +1,13 @@
 # Distribution Flavors
 
-**What this page covers:** the three published flavors — `everydatabase-core`, `everydatabase-standalone`,
-`everydatabase-libby` — what each one puts on your classpath, the standalone **relocation map**, why the
-**MySQL driver is excluded from the fat jar** (GPL), how libby's `loadAll` and granular bundles work, and how
-to **override or exclude** dependencies. Same code, same API everywhere — they differ only in *how the
+**What this page covers:** the two published flavors — `everydatabase-core` and `everydatabase-libby` —
+what each one puts on your classpath, how libby's `loadAll` and granular bundles work, and how to
+**override or exclude** dependencies. Same code, same API everywhere — they differ only in *how the
 dependency set reaches your classpath*. For the actual version numbers, see
 [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
-> 📌 **Note** — pick **exactly one** flavor. All three carry the **same dependency set by default**
-> (HikariCP, Jackson `databind` + `yaml`, the MongoDB driver, H2, and the MySQL + PostgreSQL JDBC drivers),
-> with one licensing-driven exception: the fat jar does not bundle the GPL MySQL driver.
+> 📌 **Note** — pick **exactly one** flavor. Both carry the **same dependency set by default**
+> (HikariCP, Jackson `databind` + `yaml`, the MongoDB driver, H2, and the MySQL + PostgreSQL JDBC drivers).
 
 ---
 
@@ -25,19 +23,14 @@ dependencies {
     // RECOMMENDED — full deps as normal POM dependencies; override any version yourself:
     implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1'
 
-    // OR fat jar — bundled + relocated, zero transitive deps (MySQL driver NOT bundled — GPL):
-    //implementation 'br.com.finalcraft.everydatabase:everydatabase-standalone:1.0.1'
-
     // OR runtime download — tiny jar, the same set is fetched at runtime via Libby:
     //implementation 'br.com.finalcraft.everydatabase:everydatabase-libby:1.0.1'
 }
 ```
 
 > 🧭 **Decision** — **core** when you control your own build and want to override versions the normal
-> way (the default for almost everyone). **standalone** when you need a single drop-in jar that can't
-> clash with anything else on a shared classpath (Bukkit/Paper plugins on a host with other plugins).
-> **libby** when you want the smallest possible artifact and don't mind a one-time runtime download on
-> first launch.
+> way (the default for almost everyone). **libby** when you want the smallest possible artifact and don't
+> mind a one-time runtime download on first launch.
 
 ---
 
@@ -86,71 +79,6 @@ implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.1') {
 > (H2 `1.4.200`, HikariCP `4.x`). On Java 11+ you may override to H2 `2.x` / HikariCP `5.x`, but H2 1.x and
 > 2.x have **incompatible database file formats** — never swap the major over an existing embedded-file
 > database. The exact numbers and override recipes live on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
-
----
-
-## `everydatabase-standalone` — the fat jar
-
-One self-contained jar: the library plus the whole default set, **shaded and relocated** under
-`br.com.finalcraft.everydatabase.libs.*` so it can never clash with other versions on your classpath. Its
-POM declares **zero dependencies** — drop it in and go. The trade-off: bundled versions can't be overridden
-(pick `core` if you need that).
-
-### The relocation map
-
-| Original package | Relocated to |
-|---|---|
-| `com.zaxxer.hikari` | `br.com.finalcraft.everydatabase.libs.hikari` |
-| `com.mongodb` | `br.com.finalcraft.everydatabase.libs.mongodb` |
-| `org.bson` | `br.com.finalcraft.everydatabase.libs.bson` |
-| `com.fasterxml.jackson` | `br.com.finalcraft.everydatabase.libs.jackson` |
-| `com.fasterxml.jackson.annotation` | **not relocated** — kept at original coordinates (see below) |
-| `org.yaml.snakeyaml` | `br.com.finalcraft.everydatabase.libs.snakeyaml` |
-| `org.h2` | `br.com.finalcraft.everydatabase.libs.h2` |
-| `org.postgresql` | `br.com.finalcraft.everydatabase.libs.postgresql` |
-| `org.checkerframework` | `br.com.finalcraft.everydatabase.libs.checkerframework` (pgjdbc transitive) |
-| `org.slf4j` | **not relocated** — bundled at original coordinates for linkage only |
-
-A few of these placements are deliberate, not incidental:
-
-- **H2 and PostgreSQL drivers are bundled and discoverable.** The merged
-  `META-INF/services/java.sql.Driver` lists both relocated drivers, so `DriverManager` finds them normally.
-  Because they're relocated, a host that ships its own driver version never class-clashes with the bundled
-  ones.
-- **Jackson annotations stay at their original coordinates.** `com.fasterxml.jackson.annotation`
-  (`@JsonProperty`, `@JsonIgnore`, `@JsonCreator`, `@JsonFormat`, …) is bundled **unrelocated**: annotations
-  are matched by class identity, so the bundled (relocated) mapper honors the *real* annotations on your
-  entities — no relocated imports needed.
-
-  > ⚠️ **Gotcha** — only the annotations are exempt. The databind-internal annotations
-  > (`@JsonSerialize`, `@JsonDeserialize`) **remain relocated**, and any public overload that accepts a
-  > Jackson type expects the **relocated** type in this flavor — e.g. `JacksonJsonCodec(Class, ObjectMapper)`
-  > wants `br.com.finalcraft.everydatabase.libs.jackson...ObjectMapper`. Use the single-arg
-  > `JacksonJsonCodec(Class)` and you'll never notice.
-
-- **`org.slf4j` is bundled but *not* relocated.** HikariCP hard-requires `org.slf4j.Logger` at class-init.
-  On parent-first plugin classloaders (Bukkit/Paper) the host's SLF4J wins whenever it ships one, so log
-  auto-detection keeps routing to the host. The bundled copy only provides linkage on hosts *without* SLF4J
-  (logging falls back to a no-op). See [[Logging & Diagnostics|Logging-and-Diagnostics]].
-
-### The GPL MySQL exclusion
-
-The fat jar bundles the whole default set **except** the MySQL/MariaDB driver. This is a **licensing**
-decision, not a size one:
-
-> 🧭 **Decision** — `mysql-connector-j` is **GPLv2** (with the Universal FOSS Exception). Redistributing it
-> *inside* this jar would impose GPL terms on the artifact. Everything actually bundled is
-> Apache-2.0 / BSD / MIT / MPL+EPL — safe to redistribute. So the MySQL driver stays a POM-metadata
-> dependency in `core` (no redistribution) and a runtime download in `libby` (the end user fetches it from
-> Maven Central — also not redistribution by this project).
-
-Need MySQL/MariaDB with the standalone flavor? Add the driver yourself. It loads **unrelocated** and can't
-clash, since there is no bundled copy:
-
-```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-standalone:1.0.1'
-runtimeOnly    'com.mysql:mysql-connector-j:9.4.0'
-```
 
 ---
 
@@ -215,21 +143,26 @@ EveryDatabaseDependencies.loadPostgresDriver(manager);
 
 ## At a glance
 
-| | `core` | `standalone` | `libby` |
-|---|:---:|:---:|:---:|
-| Deps reach you via | normal POM | bundled in the jar | runtime download |
-| Override versions? | ✅ (dependency mgmt) | ❌ (baked in) | ✅ (edit the bundle calls) |
-| Transitive footprint in *your* build | full | none | none |
-| MySQL/MariaDB driver | POM dep (overridable) | **not bundled** — add yourself | in `loadAll` (or `loadMySqlDriver`) |
-| Relocated to `…libs.*` | no | yes | no |
-| Needs a first-run download | no | no | **yes** |
-| Best for | most projects | shared classpaths / plugins | smallest artifact |
+| | `core` | `libby` |
+|---|:---:|:---:|
+| Deps reach you via | normal POM | runtime download |
+| Override versions? | ✅ (dependency mgmt) | ✅ (edit the bundle calls) |
+| Transitive footprint in *your* build | full | none |
+| MySQL/MariaDB driver | POM dep (overridable) | in `loadAll` (or `loadMySqlDriver`) |
+| Needs a first-run download | no | **yes** |
+| Best for | most projects | smallest artifact |
 
-> 📌 **Note** — relocation in `standalone` means a relocation mistake would break consumers silently. The
-> module's `StandaloneSmokeTest` runs **against the shaded jar only** — `Class.forName` relocation checks,
-> an H2 round-trip, and proof that real `@JsonProperty` annotations are honored by the relocated databind.
-> The `libby` flavor's `LibbySmokeTest` exercises the coordinator with a recording fake (no network). See
-> [[Running the Tests]].
+> 📌 **Note** — the `libby` flavor's `LibbySmokeTest` exercises the coordinator with a recording fake (no
+> network). See [[Running the Tests]].
+
+---
+
+## A note on the MySQL driver and GPL
+
+`mysql-connector-j` is **GPLv2** (with the Universal FOSS Exception). This project never redistributes it
+inside its own artifacts: `core` references it only as POM metadata (the end user's build resolves it), and
+`libby` downloads it from Maven Central on the end user's machine — neither is redistribution. So you always
+get the MySQL/MariaDB driver, and the GPL terms never attach to EveryDatabase itself.
 
 ---
 
@@ -239,5 +172,5 @@ EveryDatabaseDependencies.loadPostgresDriver(manager);
 - [[Installation]] — first dependency block and pick-one guidance.
 - [[Choosing a Backend]] — which engine, not which packaging.
 - [[Logging & Diagnostics|Logging-and-Diagnostics]] — why `slf4j-api` is optional and how the SLF4J auto-detect works.
-- [[Design & Internals|Design-and-Internals]] — the design rationale behind the flavors and the relocation decisions.
-- [[Project Layout]] — the module map (`core` / `standalone` / `libby` / `manager`).
+- [[Design & Internals|Design-and-Internals]] — the design rationale behind the flavors.
+- [[Project Layout]] — the module map (`core` / `libby` / `manager`).

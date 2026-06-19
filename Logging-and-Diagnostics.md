@@ -209,8 +209,8 @@ Other ready-made sinks for tests or custom routing: `noop()`, `stdout()` (one li
 > ⚠️ **Gotcha** — `installDefault(...)` is **global and static**, not per-storage. It's the host-wide
 > bridge. For a single storage's destination, use `cfg.sink(...)` instead.
 
-> 📌 **Note** — `slf4j-api` is an *optional* dependency. The standalone fat jar bundles an unrelocated
-> copy for linkage, but on a parent-first plugin classloader the host's SLF4J wins. See
+> 📌 **Note** — `slf4j-api` is an *optional* dependency: it's `compileOnly`, probed reflectively at
+> runtime, and no-ops when absent — so the library never drags a logging framework into your build. See
 > [[Distribution Flavors]].
 
 ---

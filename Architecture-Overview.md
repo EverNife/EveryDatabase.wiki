@@ -113,7 +113,7 @@ backend is known at compile time you can call `inTransaction` directly without a
   transactions, migrations, transfer, and logging. The recommended flavor.
 - **Manager add-on** (`everydatabase-manager`) — typed references (`Ref`) and per-type caching
   managers, sitting in front of `:core`. See [[Caching & References|Caching-and-References]].
-- **Distribution flavors** (core / standalone / libby) — differ only in how dependencies are
+- **Distribution flavors** (core / libby) — differ only in how dependencies are
   packaged, not in the API. See [[Distribution Flavors]].
 
 ---

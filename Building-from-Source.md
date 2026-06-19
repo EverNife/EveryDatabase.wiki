@@ -82,14 +82,11 @@ Two consequences worth internalizing before you touch production code:
 > toolchain upward. Don't "simplify" the build by deleting the `compileJava` override — it would break
 > the Java 8 target.
 
-`:standalone` has **no sources** — it's a shadow/relocation packaging module over `:core`, so the
-dual-target override doesn't apply to it. See [[Project Layout]] and [[Distribution Flavors]].
-
 ---
 
 ## The tasks you'll actually run
 
-The Gradle module paths are `:core`, `:standalone`, `:libby`, `:manager`.
+The Gradle module paths are `:core`, `:libby`, `:manager`.
 
 ```bash
 ./gradlew :core:build                  # compile + run all :core tests
@@ -144,15 +141,10 @@ dependencies {
 
 ## Build invariants not to regress
 
-A few Gradle-9 / shadow quirks are already handled in the build. If you edit the build scripts, keep
-them:
+A Gradle-9 quirk is already handled in the build. If you edit the build scripts, keep it:
 
 - Every test JVM needs `testRuntimeOnly libs.junit.platform.launcher` — Gradle 9 stopped providing the
-  JUnit Platform launcher from its own distribution. It's declared once for all `subprojects`;
-  `:standalone` re-adds it to its replaced `smokeTest` classpath.
-- `shadowJar` (in `:standalone`) needs `duplicatesStrategy = DuplicatesStrategy.INCLUDE`, or
-  `mergeServiceFiles()` silently keeps only the **first** `META-INF/services/java.sql.Driver` entry —
-  and the bundled drivers stop being discoverable.
+  JUnit Platform launcher from its own distribution. It's declared once for all `subprojects`.
 
 ---
 
@@ -160,6 +152,6 @@ them:
 
 - [[Running the Tests]] — Docker compose, throwaway DBs, `-PnoDocker` / `-PskipStress`.
 - [[Project Layout]] — the module map and the core package tree.
-- [[Distribution Flavors]] — what `:core` / `:standalone` / `:libby` each produce.
+- [[Distribution Flavors]] — what `:core` / `:libby` each produce.
 - [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the Java floors and pinned dependency lines.
 - [[Editing this Wiki]] — the submodule edit/commit/push flow for these docs.

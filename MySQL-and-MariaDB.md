@@ -57,10 +57,10 @@ The entity table is **auto-created on first `repository(...)`** (idempotent — 
 declared indexes), so you don't write DDL for entities yourself. Schema migrations cover everything
 else; see [[Schema Migrations]].
 
-> ⚠️ **Gotcha** — with the [[Distribution Flavors|standalone fat jar]] the MySQL driver is **not
-> bundled** (it's GPL). Add `com.mysql:mysql-connector-j` yourself for the standalone flavor; the
-> `core` and `libby` flavors include it. MariaDB's own driver is bundled in neither by default —
-> use the version that matches your URL prefix.
+> 📌 **Note** — both flavors give you the MySQL driver: `core` references `com.mysql:mysql-connector-j`
+> as a POM dependency, and `libby` downloads it at runtime. MariaDB's *own* driver (`org.mariadb.jdbc`)
+> is included by neither — connect to MariaDB through the MySQL driver with a `jdbc:mysql://` URL, or add
+> the MariaDB driver yourself for a `jdbc:mariadb://` URL.
 
 ---
 
@@ -148,4 +148,4 @@ MySQL/MariaDB implements **every** optional capability, all enforced:
 - [[The Async API]] — the `CompletableFuture` model.
 - [[Codecs]] — why a JSON codec is required here.
 - [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — driver, HikariCP, and Java-floor versions.
-- [[Distribution Flavors]] — why the MySQL driver isn't in the standalone jar.
+- [[Distribution Flavors]] — how the MySQL driver reaches your classpath (POM dep vs runtime download).

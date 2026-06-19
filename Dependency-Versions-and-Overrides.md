@@ -7,8 +7,8 @@ rather than restating them.
 
 > 📌 **Note** — these are the defaults of the **`everydatabase-core`** flavor (the recommended one).
 > They reach your classpath as normal POM dependencies, so you override any of them with standard
-> dependency management. `everydatabase-standalone` bundles a fixed, relocated copy you cannot
-> override; `everydatabase-libby` downloads the same set at runtime. See [[Distribution Flavors]].
+> dependency management. `everydatabase-libby` downloads the same set at runtime. See
+> [[Distribution Flavors]].
 
 ---
 
@@ -31,8 +31,8 @@ reflectively at runtime and no-ops when it's absent, so it never drags a logging
 build. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 > 📌 **Note** — `mysql-connector-j` excludes `protobuf-java` (only the removed X DevAPI referenced it).
-> The MySQL driver is GPLv2 (+ Universal FOSS Exception), which is why the standalone fat jar does
-> **not** bundle it — details on [[Distribution Flavors]].
+> The MySQL driver is GPLv2 (+ Universal FOSS Exception); this project never bundles it — `core`
+> references it as POM metadata and `libby` downloads it at runtime. Details on [[Distribution Flavors]].
 
 ---
 
@@ -145,7 +145,7 @@ See [[Building from Source]].
 ## See also
 
 - [[Installation]] — the first dependency block and flavor pick-one guidance.
-- [[Distribution Flavors]] — core vs standalone vs libby, the relocation map, and the GPL/MySQL exclusion.
+- [[Distribution Flavors]] — core vs libby, the POM scopes, and the GPL/MySQL note.
 - [[H2]] — the 1.x↔2.x file-format warning in context, and the no-versioning opt-out.
 - [[Logging & Diagnostics|Logging-and-Diagnostics]] — why `slf4j-api` is optional and how detection works.
 - [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] · [[FAQ / Troubleshooting|FAQ]].
