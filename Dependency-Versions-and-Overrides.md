@@ -12,7 +12,7 @@ rather than restating them.
 
 ---
 
-## The default set (version `1.0.1`)
+## The default set (version `1.0.2`)
 
 | Dependency | Default version | POM scope | Min Java |
 |---|---|---|:---:|
@@ -63,7 +63,7 @@ Maven. Append `!!` (Gradle) to force a downgrade.
 ### Upgrade Jackson
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.2'
 implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.2'   // also pull yaml to match
 implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.17.2'
 ```
@@ -97,7 +97,7 @@ runtimeOnly 'com.mysql:mysql-connector-j:8.4.0!!'   // '!!' forces this exact ve
 Only target SQL? Exclude the Mongo driver entirely:
 
 ```groovy
-implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.1') {
+implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.2') {
     exclude group: 'org.mongodb'
 }
 ```

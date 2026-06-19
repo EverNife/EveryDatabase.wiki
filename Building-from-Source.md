@@ -123,12 +123,12 @@ To consume your local build from another project on the same machine, publish to
 ```
 
 Each module sets its own `everydatabase-*` artifactId under group `br.com.finalcraft.everydatabase`,
-version **1.0.1**. Then point the consumer at `mavenLocal()`:
+version **1.0.2**. Then point the consumer at `mavenLocal()`:
 
 ```groovy
 repositories { mavenLocal() }
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.1'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.2'
 }
 ```
 
