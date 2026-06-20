@@ -171,6 +171,25 @@ guilds.deleteAndEvict(id).join();    // backend delete + a tombstone that blocks
   **tombstone** (not a bare removal), so a concurrent in-flight reload that read the entity *before*
   the delete cannot re-install it. The eviction always runs, whether or not the key was cached.
 
+### Batch write-through & lazy seeding
+
+```java
+public V seedIfAbsent(K key, V value);                                       // cache, no I/O
+public CompletableFuture<BatchSaveReport<K>> saveAllAndCache(Collection<V> values);
+```
+
+- **`seedIfAbsent`** caches a freshly created instance **without** writing it (no I/O) and returns
+  the instance now resident for that key. If another thread already seeded (or loaded) the key, its
+  value is kept (keep-first) and that one is returned. It becomes the canonical cached object, so
+  repeated reads hand back the same instance and accumulate mutations - persisted only when you flush
+  it. This is the [write-back](#write-back) "lazy default".
+- **`saveAllAndCache`** is the batch sibling of `saveAndCache`: it calls `repository().saveAll(...)`
+  once, then updates each key's cell in place with the saved instance. If the batch fails it retries
+  entity-by-entity, so one bad record never loses the rest; an `OptimisticLockException` on a record
+  evicts that (stale) cell, any other error leaves the cell intact. The future completes **normally** -
+  the per-key outcomes are in the returned [`BatchSaveReport`](#batchsavereport) (empty when every
+  record saved).
+
 ### Invalidation knobs
 
 ```java
@@ -227,6 +246,162 @@ flowchart LR
 
 > 📌 **Note** — `cachedSize()` counts **live** cells only; a tombstone is a present-but-not-live
 > slot and is not counted.
+
+---
+
+## Write-back
+
+The default behaviour is **write-through**: every mutation goes to the backend via `saveAndCache`
+before it is visible. **Write-back** is the opt-in alternative - mutate the cached instance in
+memory, then flush the accumulated changes in one batch later. An entity opts in **one of two ways**
+(pick one, never both - the same alternative split as `Versioned` vs `@OptimisticLock` for locking);
+nothing else changes for entities that opt into neither.
+
+**1. Implement `IDirtyable`** - the explicit three-method contract:
+
+```java
+package br.com.finalcraft.everydatabase.manager.cache;
+
+public interface IDirtyable {
+    boolean isDirty();
+    void markClean();
+    void markDirty();
+}
+```
+
+The dirty flag is in-memory bookkeeping, never persisted - mark it `transient` **and** `@JsonIgnore`:
+
+```java
+public class Account implements IDirtyable {
+    private UUID id;
+    private long balance;
+    @JsonIgnore private transient boolean dirty;   // never persisted
+
+    public void deposit(long n) { balance += n; markDirty(); }
+
+    public boolean isDirty() { return dirty; }
+    public void markClean()  { dirty = false; }
+    public void markDirty()  { dirty = true; }
+}
+```
+
+**2. Annotate a `boolean` field with `@DirtyFlag`** - no interface; the manager reads, clears and
+re-sets the field by reflection. Your own mutations set it `true`:
+
+```java
+public class Account {
+    private UUID id;
+    private long balance;
+    @DirtyFlag @JsonIgnore private transient boolean dirty;   // never persisted
+
+    public void deposit(long n) { balance += n; this.dirty = true; }
+}
+```
+
+The field must be `boolean`/`Boolean`, non-static, non-final, and at most one per entity (a `Boolean`
+that is still `null` reads as not-dirty). Combining `@DirtyFlag` with `implements IDirtyable` throws.
+
+An entity that opts into neither form keeps the existing read-through / write-through behaviour
+unchanged.
+
+**Dirty wins.** While `isDirty()` is `true`, the cached cell is **always** served and **never**
+reloaded over - not by a TTL policy, not by `invalidate(...)`. Unflushed local changes therefore
+cannot be lost to a backend reload, and a TTL policy is safe even on a mutable entity. Once the value
+is flushed and clean again, the policy applies normally.
+
+### `seedIfAbsent` - the lazy default
+
+Write-back usually starts from `seedIfAbsent`: cache a freshly created instance with no I/O, make it
+the canonical cached object, and accumulate mutations on it until you flush:
+
+```java
+Account acc = accounts.seedIfAbsent(id, new Account(id, 0));  // cached, no I/O (keep-first)
+acc.deposit(100);                                             // dirty; never reloaded over
+```
+
+See [`seedIfAbsent`](#batch-write-through--lazy-seeding) above for the keep-first semantics.
+
+### `flushDirty` - persist every dirty cell
+
+```java
+public CompletableFuture<BatchSaveReport<K>> flushDirty();
+```
+
+`flushDirty` collects every dirty cell, calls `markClean()` on each, and persists them in
+one batch via `saveAllAndCache`:
+
+```java
+BatchSaveReport<UUID> report = accounts.flushDirty().join();  // one batch write, flags cleared
+```
+
+Failure handling is per entity, and the future still completes **normally**:
+
+- A transient (non-conflict) error re-`markDirty()`s the entity, so the next `flushDirty()` retries
+  it.
+- An `OptimisticLockException` evicts that cell (the entity reloads on the next read).
+
+**At-least-once.** A value re-dirtied by another thread *during* the flush re-sets its own flag (the
+flush cleared it first, before persisting), so it is picked up by the next flush and never silently
+dropped. Inspect the returned [`BatchSaveReport`](#batchsavereport) for what failed.
+
+### `BatchSaveReport`
+
+`saveAllAndCache` and `flushDirty` both return a `BatchSaveReport<K>` (package
+`br.com.finalcraft.everydatabase.manager`). It lists **failures only** - a fully clean flush yields
+an empty report:
+
+```java
+public interface BatchSaveReport<K> {
+    boolean isEmpty();
+    boolean hasFailures();
+    List<KeyOutcome<K>> failures();
+    List<K> conflictedKeys();   // CONFLICT outcomes - these cells were evicted
+    List<K> erroredKeys();      // ERROR outcomes - these cells were kept
+}
+
+public interface KeyOutcome<K> {
+    K key();
+    Status status();            // SAVED / CONFLICT / ERROR
+    Throwable error();
+}
+```
+
+`conflictedKeys()` are the keys whose cells were evicted (reload on next read); `erroredKeys()` are
+the keys whose cells were kept and that the next `flushDirty()` will retry.
+
+---
+
+## Parent registries
+
+A `RefRegistry` can be **chained** to a parent, so a subsystem keeps a private registry that falls
+back to a shared one - "private-then-shared" resolution with no process-wide global map:
+
+```java
+public RefRegistry(RefRegistry parent);   // chained to a parent
+public RefRegistry parent();              // the parent, or null
+```
+
+`resolver(type)` checks the registry itself first, then walks **up** the parent chain. A `Ref` bound
+to the child (and the ref-aware `codec`/`ref` it vends) resolves through the chain too. `register(...)`
+and `manager(...)` are **always local** - they never touch the parent. Publish the entities you want
+others to reference in the shared parent; keep private ones local.
+
+```java
+RefRegistry global = new RefRegistry();
+RefRegistry plugin = new RefRegistry(global);
+
+global.manager(PLAYERS, storage, CachePolicy.always());  // shared (published in the parent)
+plugin.manager(JOBS,    storage, CachePolicy.always());  // private (local to 'plugin')
+
+plugin.resolver(Player.class);   // not local -> resolved via the parent (fallback)
+```
+
+Two registration-check variants: `isRegistered(type)` is **local only**; `isRegisteredInChain(type)`
+walks the chain.
+
+> 🧭 **Decision** — keep the chain shallow: one parent (yours -> shared). It is a fallback for
+> *resolving* shared entities, not a place to register into - registration always lands on the
+> registry you call.
 
 ---
 

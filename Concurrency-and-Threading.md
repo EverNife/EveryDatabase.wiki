@@ -137,6 +137,26 @@ In composition, use `exceptionally(...)` / `handle(...)` instead of try/catch. F
 
 ---
 
+## Write-back flush concurrency
+
+The manager's write-back path (`flushDirty()` on dirty-trackable entities) is designed to need **no extra
+lock** of its own — it composes with the cell's existing stamp-ordered publication.
+
+- **Clear-before-save, batched.** `flushDirty()` collects the dirty cells, calls `markClean()` on each
+  **before** persisting them, then persists the batch in one go. Clearing first is what makes a
+  concurrent re-dirty safe to ignore: if another thread mutates a value (and calls its own `markDirty()`)
+  while the save is in flight, that value simply re-sets its own flag and is picked up by the **next**
+  flush. The result is **at-least-once, never lossy** — a redundant re-save is possible, a dropped change
+  is not. (This is the same guarantee surfaced as a pitfall in
+  [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].)
+
+- **`seedIfAbsent(key, value)` keeps the first instance.** Installing a live value only-if-absent happens
+  under the store lock, so concurrent seeds for the same key **converge on one instance** (keep-first) —
+  later seeds see the existing cell and return it rather than replacing it. This preserves the identity
+  map under races without the caller holding a lock.
+
+---
+
 ## See also
 
 - [[The Async API]] — the `CompletableFuture` model, composition, and exceptional completion in full.

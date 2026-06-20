@@ -125,6 +125,23 @@ Collect the keys and call `manager.getAll(keys)` — it serves cache hits from m
 misses in one `findMany`. For a small hot collection, `preloadAll()` mirrors it into the cache at
 startup. → [[Caching Managers]]
 
+### How do I let one plugin reference another plugin's entities?
+
+Register the **shared** entity in a common **parent** registry, and make each plugin's registry a child
+of it (`new RefRegistry(parent)`). Resolution checks the child locally first, then falls back up the
+chain — so a child `Ref` resolves the parent's published types while the plugin keeps its own entities
+private. `register(...)`/`manager(...)` stay local, so the parent is the single home of the shared type.
+→ [[One Entity, Many Databases|One-Entity-Many-Databases]]
+
+### How do I mutate an entity in memory and save it later in a batch?
+
+Make the entity dirty-trackable - either implement `IDirtyable`
+(`isDirty()`/`markClean()`/`markDirty()`) or annotate a `boolean` field with `@DirtyFlag` (pick one,
+not both). Use `seedIfAbsent(key, value)` to cache a default without I/O, mutate the cached instance
+and flag it dirty, and persist the whole set in one batch with `manager.flushDirty()` (e.g. on a
+periodic tick or logout) — it returns a `BatchSaveReport`. A dirty cell is always served and never reloaded over, so the in-memory change isn't
+lost. → [[Caching Managers]]
+
 ### A change in another process isn't visible in my cache. Why?
 
 Cross-process writes are invisible to a local in-memory cache. Bound their staleness with a

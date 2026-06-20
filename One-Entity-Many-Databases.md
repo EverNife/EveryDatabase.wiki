@@ -224,6 +224,47 @@ global default turns a silent last-writer-wins bug into a thing that *can't happ
 
 ---
 
+## Parent registries: private-then-shared
+
+Full isolation is the right default, but independent plugins often want to **share a few entities and
+keep the rest private**. A `RefRegistry` can therefore be created as a **child** of another, with
+`new RefRegistry(parent)`. Resolution against a child checks it **locally first, then falls back up
+the parent chain** — so a plugin keeps its own private registry but can still reach a `Player` (or
+any other entity) published in a shared parent:
+
+```java
+RefRegistry global = new RefRegistry();             // shared, framework-owned
+RefRegistry plugin = new RefRegistry(global);       // a plugin's own registry, child of global
+
+global.manager(PLAYERS, storage, CachePolicy.always());  // shared (published in the parent)
+plugin.manager(JOBS,    storage, CachePolicy.always());  // private (local to the plugin)
+
+plugin.resolver(Jobs.class);     // found locally
+plugin.resolver(Player.class);   // not local -> resolved via the parent (fallback)
+```
+
+`register(...)` / `manager(...)` are **always local** — registering in a child never touches the
+parent — so the parent is the only place a *shared* type lives, and child types stay private. The
+fallback is read-only: a child type with the same id as a parent type wins in that child, exactly as
+two unrelated registries don't collide above. To check membership, `isRegistered(type)` is **local
+only**; `isRegisteredInChain(type)` walks the chain.
+
+This is the cross-plugin "bus": to let other plugins reference your entity, register it in the
+**shared parent**; keep everything else in your own registry. A child `Ref` bound through the
+plugin's codec still resolves private-then-shared — local managers win, shared ones fill the gaps.
+
+```mermaid
+flowchart TB
+    PR["plugin: RefRegistry<br/>(JOBS — private)"] -->|resolver miss falls back| GR["global: RefRegistry<br/>(PLAYERS — shared)"]
+```
+
+> 🧭 **Decision** — keep the chain **shallow**: one parent is plenty (yours → shared), and a single
+> shared parent is the cross-plugin bus every plugin chains to. Publish only the entities other
+> plugins genuinely need in that parent; leave the rest private. Reach directly into *another*
+> plugin's registry only for the rare case it didn't publish what you need.
+
+---
+
 ## What still applies
 
 Everything from the rest of the manager docs holds per type, independently:

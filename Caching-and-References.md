@@ -207,6 +207,10 @@ resurrect a newer `deleteAndEvict`. On an `OptimisticLockException`, `saveAndCac
 stale entry so the next read reloads the current backend state (the exception still propagates) —
 see [[Optimistic Locking]].
 
+> 📌 **Note** — that is write-*through* (persist before it's visible). For the opt-in write-*back*
+> path - mutate the cached instance in memory and flush the dirty cells later in one batch
+> (`IDirtyable` or `@DirtyFlag`, `seedIfAbsent`, `flushDirty`) - see [[Caching Managers]] → Write-back.
+
 ---
 
 ## Batching: the N+1 antidote
@@ -356,6 +360,11 @@ A full two-subsystem example (`SurvivalProfile`/`LobbyProfile` sharing the `Hero
 across separate registries and backends) lives in [`MultiBackendRefExampleTest`][multi]
 (`two_subsystems_resolve_the_same_types_through_their_own_registries`).
 
+Want the opposite of full isolation - share *some* types while keeping others private? Chain a
+registry to a parent with `new RefRegistry(parent)`: registration stays local, but resolution falls
+back up to the shared parent ("private-then-shared", still no global map). See [[Caching Managers]] →
+Parent registries.
+
 ---
 
 ## What it guarantees (and what it doesn't)
@@ -379,9 +388,10 @@ the count). `repository()` gives you the uncached backend for queries or cache-b
 
 ## Non-goals
 
-No eager fetch, no lazy proxies, no hidden I/O, no implicit joins, no entity-graph mapping, no dirty
-tracking. Resolution is always explicit (`peek`/`resolve`) and batchable (`getAll`). The cache is
-opt-in; freshness is a knob you own.
+No eager fetch, no lazy proxies, no hidden I/O, no implicit joins, no entity-graph mapping, no
+*automatic* dirty tracking (write-back is opt-in and manual - you set the flag yourself; see
+[[Caching Managers]]). Resolution is always explicit (`peek`/`resolve`) and batchable (`getAll`). The
+cache is opt-in; freshness is a knob you own.
 
 ---
 

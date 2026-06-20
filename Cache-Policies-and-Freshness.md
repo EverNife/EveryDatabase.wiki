@@ -73,6 +73,27 @@ There's also `CachePolicy.fromAdminConfig(name, ttlSeconds)` for building a poli
 strings (`"ALWAYS"` / `"TTL"` / `"NOCACHE"`; unknown names throw `IllegalArgumentException`) — handy
 when the policy comes from an admin-editable file.
 
+### A dirty write-back cell overrides the policy ("dirty wins")
+
+A dirty-trackable value (it implements `IDirtyable` or carries a `@DirtyFlag`-annotated
+`transient`/`@JsonIgnore` dirty flag, so plain entities are unaffected) changes how freshness is evaluated for *its* cell:
+**while `isDirty()` is true, the cached cell is always served and never reloaded — the freshness policy
+is bypassed.** Concretely, for a dirty cell:
+
+- a **`ttl(...)`** window that has elapsed does **not** reload it;
+- **`invalidate(key)`** does **not** drop it;
+- even a per-read or `@RefPolicy(noCache = true)` **`noCache`** override does **not** reload over it.
+
+The point is that **local, unflushed changes win over the freshness policy** — a reload can never throw
+away an edit you haven't persisted yet. Once the cell is flushed and `markClean()`'d, the policy applies
+normally again.
+
+> 📌 **Note** — this is what makes **TTL safe on a mutable entity**. Before write-back, a `ttl(...)` on a
+> set you also mutate locally could reload a cell out from under an unsaved edit; with a write-back
+> entity, a dirty cell is pinned until it flushes, so TTL only ever reloads *clean* cells. If you
+> deliberately need to force-refresh a dirty entity from the backend, flush or `evict` it first — that
+> is, discard the local change on purpose. See [[Caching Managers]] for `flushDirty`/`evict`.
+
 > ⚠️ **Gotcha** — `noCache()` is not "TTL of zero". A zero/short TTL still *caches* the value and
 > serves concurrent readers from one shared instance until it expires; `noCache()` never caches at
 > all, so every read is an independent backend round-trip and you lose the identity-map guarantee for

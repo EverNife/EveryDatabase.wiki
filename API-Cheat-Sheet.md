@@ -254,8 +254,24 @@ Build: `Ref.of(key, type, null)` (unbound — store-only), `Ref.of(key, type, re
 `ref.withPolicy(CachePolicy)`, `ref.withRegistry(RefRegistry)`.
 
 **`CachingManager<K, V>`**: `resolve(key)` · `peek(key)` · `getAll(keys)` (N+1 antidote) · `preloadAll()`
-· `saveAndCache(v)` · `deleteAndEvict(key)` · `invalidate(key)` · `evict(key)` · `invalidateAll()` ·
+· `saveAndCache(v)` · `saveAllAndCache(values)` (batch write-through → `BatchSaveReport`) ·
+`seedIfAbsent(key, v)` (cache, no I/O - keep-first) · `flushDirty()` (write-back, batch flush →
+`BatchSaveReport`) · `deleteAndEvict(key)` · `invalidate(key)` · `evict(key)` · `invalidateAll()` ·
 `clearCache()` · `purgeExpired()` · `repository()` · `cachedSize()`.
+
+**Write-back** (opt-in mutate-in-memory / flush-later): an entity opts in either by implementing
+`IDirtyable` (`boolean isDirty()` · `void markClean()` · `void markDirty()`) or by annotating a
+`boolean` field with `@DirtyFlag` (keep the flag `transient` + `@JsonIgnore`; pick one, not both).
+**Dirty wins** - while dirty a cell is always served and never reloaded over (not by TTL, not by
+`invalidate`). `seedIfAbsent` + mutate + `flushDirty()` is
+the loop. `BatchSaveReport<K>` lists **failures only**: `isEmpty()` · `hasFailures()` · `failures()` ·
+`conflictedKeys()` (cells evicted) · `erroredKeys()` (cells kept); each `KeyOutcome<K>` has `key()` ·
+`status()` (`SAVED`/`CONFLICT`/`ERROR`) · `error()`. See [[Caching Managers]].
+
+**Parent registries**: `new RefRegistry(parent)` chains to a parent - `parent()`, `resolver(type)`
+falls back **up** the chain (`register`/`manager` stay local), `isRegistered(type)` (local) vs
+`isRegisteredInChain(type)` (walks the chain). Private-then-shared: keep the chain shallow (yours ->
+shared).
 
 **Freshness vs capacity**: `CachePolicy.always()` / `ttl(Duration)` / `noCache()` (per-read,
 per-ref overridable) — `CacheOptions.builder().policy(...).maxSize(n).build()` (LRU, store-level).

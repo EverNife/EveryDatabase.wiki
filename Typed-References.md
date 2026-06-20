@@ -195,6 +195,15 @@ are immutable. The bound registry and the memoized cell are **runtime wiring**, 
 identity and never serialized. That's why two refs to the same key compare equal regardless of which
 registry each is bound to.
 
+### Resolution can fall back to a parent registry
+
+A `RefRegistry` may be created as a **child** of another (`new RefRegistry(parent)`). A `Ref` still
+binds to a single registry, but resolution against that registry checks it **locally first, then
+walks up the parent chain** — so a `Ref` bound to a child resolves *private-then-shared*: its own
+registry wins, and types the child doesn't register fall back to the parent. Local registration is
+never overridden by the parent. The chain layout and the cross-plugin "shared parent" pattern are in
+[[One Entity, Many Databases|One-Entity-Many-Databases]] → Parent registries.
+
 ---
 
 ## Deriving refs: `withRegistry` / `withPolicy` / `withTtl`

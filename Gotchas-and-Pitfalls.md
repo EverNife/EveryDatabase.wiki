@@ -193,6 +193,70 @@ iterate `report.errors()` — a successfully-completed future does not mean a su
 
 ---
 
+## 15. A write-back dirty flag that gets persisted comes back wrongly "dirty"
+
+A dirty-trackable entity's dirty flag (whether backing `IDirtyable` or annotated with `@DirtyFlag`) is
+in-memory bookkeeping, not state. It **must** be `transient` /
+`@JsonIgnore` so it never reaches the backend; if it is serialized, a decoded entity can come back
+already marked dirty and trigger a spurious re-save (or pin a fresh cell against reloads). A plain
+entity is never affected — but the moment you opt in, audit that the flag is
+excluded from the codec.
+
+→ [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
+
+---
+
+## 16. Decoding a write-back entity must not mark it dirty
+
+Your domain mutator should flip the flag — `markDirty()` from inside the setter is the idiom — but
+Jackson must **not** trip that on decode, or every value you read back starts life dirty. Use **field
+access** (`@JsonAutoDetect` field visibility, no public setters) so deserialization writes the field
+directly without running your dirtying setter.
+
+```java
+// ⚠️ a public setBalance(...) that calls markDirty() also fires during Jackson decode → loaded dirty
+// ✅ field-access codec writes `balance` directly; only your own setter marks it dirty
+```
+
+→ [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] · [[Codecs]]
+
+---
+
+## 17. "Dirty wins" means a dirty cell ignores TTL, `invalidate`, and `noCache`
+
+A cell that is dirty (`isDirty()` true) is always served and never reloaded: an elapsed TTL won't
+refetch it, `invalidate(key)` won't drop it, and even a `noCache` per-ref override won't bypass it. This
+is deliberate — local changes win over the freshness policy, so a reload can't lose an unflushed edit.
+The flip side: if you genuinely need the backend's copy of a dirty entity, you must **flush** or
+**`evict`** it first, knowingly discarding the local change.
+
+→ [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
+
+---
+
+## 18. `flushDirty()` is at-least-once, not exactly-once
+
+A flush clears each cell's dirty flag *before* persisting. If another thread re-dirties a value while
+the batch is in flight, it simply gets picked up by the **next** flush — so a save can happen twice (a
+redundant, identical re-save), but a change is **never lost**. Don't build on "this was saved exactly
+once"; build on "an unflushed change is eventually saved."
+
+→ [[Concurrency & Threading|Concurrency-and-Threading]] · [[Caching Managers]]
+
+---
+
+## 19. An optimistic-lock conflict during a flush discards the local change
+
+When `flushDirty()` hits an `OptimisticLockException` for a cell, the default reaction is to **evict**
+it: the local unsaved value is dropped and the next read reloads the backend's winning copy. A
+*non-conflict* error is treated as transient — the cell is kept and re-marked dirty for the next flush
+to retry. So a write-back entity in a versioned collection can silently lose its in-memory edit on a
+concurrent-write conflict; if that matters, reconcile explicitly rather than relying on the flush.
+
+→ [[Optimistic Locking]] · [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
+
+---
+
 ## See also
 
 - [[FAQ / Troubleshooting|FAQ]] — these traps as "exception → cause → fix".

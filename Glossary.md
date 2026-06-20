@@ -81,7 +81,17 @@ Base classes: `SqlMigration`, `MongoMigration`, `LocalFileMigration`. → [[Sche
 A **per-context** registry mapping each entity type to its manager (`RefResolver`). There is **no global
 default** — each plugin/subsystem makes its own (`new RefRegistry()`). It *vends* the ref-aware
 `codec(type)`, the `manager(...)`, and bound `ref(...)`. A `Ref` resolves only against the registry it's
-bound to, so two registries can register a manager for the *same* type without colliding. → [[Caching & References|Caching-and-References]]
+bound to, so two registries can register a manager for the *same* type without colliding. A registry can
+also chain to a **parent** (see below) for private-then-shared resolution. → [[Caching & References|Caching-and-References]]
+
+### Parent registry
+
+A `RefRegistry` created as a child of another, with `new RefRegistry(parent)` (read back via `parent()`).
+`resolver(type)` — and any `Ref` resolved through this registry — checks the registry **locally first,
+then walks up the parent chain**, giving *private-then-shared* resolution: a plugin's own types win, and
+types it doesn't register fall back to a shared parent. `register(...)` / `manager(...)` are **always
+local** (never touch the parent), so the parent is the single home of cross-plugin shared entities.
+`isRegistered(type)` is local only; `isRegisteredInChain(type)` walks the chain. → [[One Entity, Many Databases|One-Entity-Many-Databases]]
 
 ### `Ref<K, V>` (reference)
 
@@ -136,6 +146,22 @@ reload can't re-install the now-deleted entity. It's cleared by a later re-save 
 per-reference overridable. **Capacity** is `CacheOptions.maxSize` (LRU eviction), a store-level property
 that can't be set per reference. `@RefPolicy(ttlSeconds = …, noCache = …)` overrides freshness on a single
 `Ref` field. → [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
+
+### `IDirtyable` / `@DirtyFlag`
+
+The two opt-in forms that make an entity dirty-trackable - cached and mutated **in memory**, then
+persisted later in a batch. Either implement the `IDirtyable` interface (`isDirty()` / `markClean()` /
+`markDirty()`) or annotate a `boolean` field with `@DirtyFlag` (pick one, not both). A dirty write-back
+cell is always served and never reloaded over — *dirty wins* — so the in-memory mutation isn't lost to a
+stale reload. `seedIfAbsent(key, value)` caches a not-yet-persisted default with no I/O;
+`CachingManager.flushDirty()` persists the whole dirty set in one batch (e.g. on a periodic tick or
+logout). → [[Caching Managers]]
+
+### `BatchSaveReport`
+
+The result `CachingManager.flushDirty()` returns: the per-key outcome of persisting the dirty write-back
+set in one batch — what saved, and any failures — so a tick/logout flush can be inspected without throwing
+on the first error. → [[Caching Managers]]
 
 ---
 
