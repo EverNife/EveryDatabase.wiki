@@ -257,6 +257,22 @@ concurrent-write conflict; if that matters, reconcile explicitly rather than rel
 
 ---
 
+## 20. Cache-sync polling catches only deletes without versioning — and Postgres `NOTIFY` is lossy
+
+[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] has two sharp edges. On a **poll** backend
+(MySQL/MariaDB, H2, LocalFile) `PollingCacheSync` detects an in-place *update* only when the descriptor
+is **versioned** (`@OptimisticLock`); a non-versioned descriptor — and **H2**, which doesn't enforce
+`lock_version` — reports version `0` for every key, so polling there catches **deletes only**. And the
+**PostgreSQL** push transport (`LISTEN/NOTIFY`) is **fire-and-forget**: an instance disconnected during a
+`NOTIFY` misses that event.
+
+> ⚠️ **Gotcha** — always keep a `CachePolicy.ttl(...)` as the safety net under cache sync, and use a
+> **versioned** descriptor if you need updates (not just deletes) to propagate on a poll backend.
+
+→ [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] · [[Optimistic Locking]]
+
+---
+
 ## See also
 
 - [[FAQ / Troubleshooting|FAQ]] — these traps as "exception → cause → fix".

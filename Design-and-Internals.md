@@ -22,6 +22,7 @@ the extensive Javadoc — and the highlights are summarised here.
 | **Refs & managers** (`manager/`, `manager/README.md`) | Implemented | The `everydatabase-manager` add-on: why refs and caching are a separate façade module, the three decoupled concerns (serialization / type recovery / resolution), the cell + monotonic-stamp + tombstone model, and the **per-context `RefRegistry`** (no global registry). |
 | **Distribution modules** (`core/build.gradle`, `libby/build.gradle`) | Binding | The two distribution flavors (`core` / `libby`): the dependency-scope decisions, the **GPL MySQL-driver handling** (POM metadata in `core`, runtime download in `libby` — never bundled), the `slf4j` `compileOnly` decision, and why `libby`'s POM excludes core's transitive set. |
 | **Storage logging** (`log/` package) | Binding | The logging subsystem: the silent-by-default policy with an **unsuppressible ERROR floor**, the topic/level model, the privacy defaults (counts/durations, never content), the sink-resolution order, and the implementation checklist of which ops emit. |
+| **Cache sync** (`changefeed`, `manager.sync`, `specs/SPEC_cache_sync.md`) | Implemented | Cross-process cache invalidation: why a **capability** (`ChangeFeedStorage`) not a flag, the push (Mongo Change Streams / Postgres `LISTEN/NOTIFY`) vs pull (`PollingCacheSync` over `Repository.versions`) split per backend, why a late/duplicate/dropped event is **safe by construction** (the cell stamp guard), and why the consumer lives in `:manager` (where the cache is) while the capability lives in `:core`. |
 | **This wiki** | Proposed | This wiki itself: taxonomy, page inventory, the source-of-truth hierarchy (README sells, wiki teaches, Javadoc specifies), and the callout/code/language conventions every page follows. |
 
 > 📌 **Note** — read each rationale next to the implementation it governs: the distribution decisions next to
@@ -51,6 +52,7 @@ The capability interfaces:
 |---|---|---|
 | `tx.TransactionalStorage` | `inTransaction(scope -> future)` | SQL (incl. H2), Mongo (replica set), InMemory (no isolation) — **not** LocalFile |
 | `schema.SchemaAwareStorage` | `register(...).migrate()`, forward-only, `_schema_migrations` | SQL, Mongo, LocalFile — **not** InMemory |
+| `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()`, a push feed for cross-process cache invalidation | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory — **not** MySQL/MariaDB, H2, LocalFile (they poll) |
 
 > 🧭 **Decision** — a flag (`storage.supportsTransactions()`) would let a backend *claim* a feature it can't
 > honor, deferring the failure to runtime. An interface makes "no backend pretends to support something it
@@ -106,8 +108,11 @@ A few load-bearing decisions that surprise people reading the source:
   across every backend, so no quoting is ever needed.
 - **The cache cell/stamp/tombstone model** (manager module) makes concurrent writes and reloads safe: writes
   swap the value *in place* under a monotonic stamp so a slow reload can't regress a newer write nor resurrect
-  a newer delete. The internals are package-private on purpose — configure via `CacheOptions`/`CachePolicy`,
-  don't reach in. Detailed in `manager/README.md`; surfaced in [[Caching Managers]].
+  a newer delete. These internals now live in the `manager.cache` package and are **open for extension** —
+  the classes (`CacheEntry`, `CacheOptions`, `CachePolicy`, `LruCacheStore`) are non-final with `protected`
+  members, and `CachingManager` itself is subclassable — so a deployment can add metrics or swap the backing
+  map. Most code configures via `CacheOptions`/`CachePolicy` and never subclasses. Detailed in
+  `manager/README.md`; surfaced in [[Caching Managers]] and [[Extending the Library|Extending-the-Library]].
 - **The dual-target build.** Production code is authored in Java 17 syntax but compiled to **Java 8 bytecode**
   via Jabel (`--release 8`), while the toolchain that runs the *tests* is JDK 25. So production code must stay
   Java-8-*runtime*-safe (no Java 9+ APIs) even though it reads like modern Java — e.g. `StorageExecutors`
@@ -139,5 +144,6 @@ silently rot.
 - [[Distribution Flavors]] — the flavor and GPL/MySQL decisions and their rationale.
 - [[Logging & Diagnostics|Logging-and-Diagnostics]] — the logging subsystem and its rationale.
 - [[Caching & References|Caching-and-References]] — the `everydatabase-manager` add-on and its cell/stamp model.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the change-feed capability and the push/poll consumer.
 - [[Extending the Library]] — the seams that *are* meant to be extended.
 - [[Editing this Wiki]] — the conventions every page on this site follows.

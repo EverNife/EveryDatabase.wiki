@@ -98,6 +98,7 @@ if (storage instanceof SchemaAwareStorage schema) {
 |---|---|---|---|
 | **`TransactionalStorage`** | `inTransaction(scope → future)`; scope repositories share one connection, commit on success, roll back on exception or `scope.rollback()`. | SQL (incl. H2), Mongo (replica set required), InMemory (no isolation) | LocalFile |
 | **`SchemaAwareStorage`** | `register(migrations…).migrate()`; forward-only, versions tracked in a reserved `_schema_migrations` table/collection/file. | SQL, Mongo, LocalFile | InMemory |
+| **`ChangeFeedStorage`** | `subscribe(listener)` + `originId()`; a backend-native push feed so other instances can invalidate their caches. Wired via the manager's `CacheSync`. | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory (local writes) | MySQL/MariaDB, H2, LocalFile *(use polling)* |
 
 Typed builders (`createSQL`, `createPostgreSQL`, etc.) return the **concrete type**, so when the
 backend is known at compile time you can call `inTransaction` directly without a cast.
@@ -126,4 +127,4 @@ backend is known at compile time you can call `inTransaction` directly without a
 - [[Codecs]] — the serialization seam.
 - [[Defining Entities]] — building a descriptor in detail.
 - [[Choosing a Backend]] — the capability matrix and decision guide.
-- [[Transactions]] · [[Schema Migrations]] — the two capability interfaces in depth.
+- [[Transactions]] · [[Schema Migrations]] · [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the capability interfaces in depth.

@@ -98,12 +98,17 @@ under `storage_data`:
 ```js
 // one document in the "players" collection
 {
-  "storage_key":  "5f1e8400-e29b-41d4-a716-446655440000",  // key.toString()
+  "_id":          "5f1e8400-e29b-41d4-a716-446655440000",  // key.toString() — the entity key IS the document _id
   "storage_data": { "uuid": "5f1e…", "name": "Alice", "score": 100 },  // real sub-document
   "_idx_score":   100,        // present per declared IndexHint, populated at save time
   "lock_version": 0           // present only for versioned descriptors
 }
 ```
+
+> 📌 **Note** — the entity key is stored as the document **`_id`** (not a separate `storage_key`
+> field), so identity is enforced by Mongo's built-in unique `_id` index for free. It also lets
+> [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] recover the key from a Change-Stream **delete**
+> event (`documentKey._id`) with no pre-images.
 
 Because `storage_data` is a genuine sub-document, you can read and query it with any standard Mongo
 tooling (Compass, `mongosh`, aggregation pipelines) — it isn't a blob you have to unescape.
@@ -139,10 +144,11 @@ repo.findBy("score", 100).join();
 repo.query(Query.range("score", 50, null)).join();   // score >= 50 (inclusive, null = open end)
 ```
 
-The first time a repository is opened, Mongo also creates a **unique index on `storage_key`**
-(entity identity) and reconciles `_idx_*` indexes with the descriptor: new hints are created and
-**backfilled** onto existing documents; removed hints get their `_idx_*` index dropped. So adding or
-dropping an index is just editing the descriptor and reopening — no manual `createIndex`.
+Entity identity rides on the document **`_id`** (the key), which Mongo already indexes uniquely — so
+there's no separate identity index to create. The first time a repository is opened, Mongo reconciles
+the `_idx_*` indexes with the descriptor: new hints are created and **backfilled** onto existing
+documents; removed hints get their `_idx_*` index dropped. So adding or dropping an index is just
+editing the descriptor and reopening — no manual `createIndex`.
 
 > 📌 **Note** — querying a field that was **not** declared as an index throws
 > `IllegalArgumentException`, the same as on every backend. Declare it first.
@@ -218,6 +224,29 @@ migration. See [[Schema Migrations]].
 
 ---
 
+## Cross-process cache sync: Change Streams
+
+`MongoStorage` implements `changefeed.ChangeFeedStorage`, the **best push transport** the library has:
+MongoDB **Change Streams** are *resumable*, so an instance that briefly reconnects misses nothing within
+the oplog window. Both **SAVE and DELETE** propagate — because the entity key is the document `_id`, a
+delete event carries the key with no pre-images. Wire it through the manager's `CacheSync` so other
+instances invalidate their caches when one writes:
+
+```java
+CacheSync.attach(mongoStorage)
+        .bind(guildsManager)     // -> push (change stream); no pollEvery needed
+        .start();
+```
+
+> ⚠️ **Gotcha** — Change Streams require a **replica set** (the same requirement as transactions). On a
+> standalone `mongod` the feed isn't available; the manager falls back to polling only if you set
+> `.pollEvery(...)`. The docker-compose Mongo is a 1-node replica set for exactly this reason.
+
+See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] for the full picture (push vs poll, key
+parsing, the own-origin skip).
+
+---
+
 ## When to pick Mongo
 
 > 🧭 **Decision** — choose **MongoDB** when your data is document-shaped, you already run Mongo, or
@@ -240,6 +269,7 @@ You can migrate live data into or out of Mongo with no code changes — see
 - [[Indexing & Queries|Indexing-and-Queries]] — `@Indexed` / `IndexHint`, the `Query` API.
 - [[Optimistic Locking]] — `@OptimisticLock`, `OptimisticLockException`, the enforce-vs-degrade matrix.
 - [[Schema Migrations]] — `MongoMigration`, `_schema_migrations`, forward-only.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — Change Streams as the push feed for cache invalidation.
 - [[Codecs]] — why Mongo requires a JSON codec.
 - [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key/collection contract.
 - [[Moving Data Between Backends]] — copy live data to/from Mongo.

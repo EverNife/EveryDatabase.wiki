@@ -226,7 +226,9 @@ default to size+time eviction over soft refs for the same reasons.
 >   definitions): keep them resident, bound memory with LRU, rely on write-through to stay current.
 > - **`ttl(Duration)`** when another process may write the same data and you can tolerate bounded
 >   staleness: short TTL for fast-moving data, longer for slow. Pair with `purgeExpired()` if
->   unbounded.
+>   unbounded. For *near-instant* cross-instance freshness instead of waiting out the TTL, add
+>   **[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]** — the TTL then becomes a safety net for a
+>   dropped/missed event rather than your primary freshness bound.
 > - **`noCache()`** only for genuinely always-fresh reads (live scoreboards). It's a per-reference
 >   `@RefPolicy(noCache = true)` more often than a whole-manager default.
 
@@ -236,5 +238,6 @@ default to size+time eviction over soft refs for the same reasons.
 
 - [[Caching & References|Caching-and-References]] — the overview this page deepens; start there.
 - [[Caching Managers]] — where the policy is evaluated; `purgeExpired`, `maxSize`, write-through.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — invalidate across instances instead of waiting out a TTL.
 - [[Typed References (Ref)|Typed-References]] — `withPolicy`/`withTtl` and how `@RefPolicy` is read from the field.
 - [[Optimistic Locking]] — the write-side guard that complements read-side freshness.

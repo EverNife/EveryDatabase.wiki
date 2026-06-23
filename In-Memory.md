@@ -144,6 +144,16 @@ Optimistic locking isn't enforced either (in-memory and local files don't enforc
 
 ---
 
+## Change feed: the reference push implementation
+
+`InMemoryStorage` *does* implement `changefeed.ChangeFeedStorage` — it emits a `ChangeEvent` on every
+local write. Cross-process sync is moot here (the data is per-process), but this is the **reference
+implementation** of the push capability, which is what makes [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+fully testable **without Docker**. In a single-process test, pair it with `.includeOwnOrigin()` so the
+writer's own events still fan out to a second manager. See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]].
+
+---
+
 ## When to pick in-memory
 
 > 🧭 **Decision** — choose **in-memory** for **tests, CI, and prototyping**: instant, ephemeral,
@@ -163,6 +173,7 @@ Optimistic locking isn't enforced either (in-memory and local files don't enforc
 - [[H2]] — the embedded alternative when a test needs real transactions or migrations.
 - [[Transactions]] — what "no isolation" means and which backends provide real isolation.
 - [[Schema Migrations]] — why in-memory has none.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — in-memory is the reference push feed that makes it testable.
 - [[Indexing & Queries|Indexing-and-Queries]] — the index/query rules in-memory shares with every backend.
 - [[Codecs]] — why in-memory requires a JSON codec.
 - [[Running the Tests]] — how the suite uses embedded backends (no Docker) for fast runs.

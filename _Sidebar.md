@@ -34,6 +34,7 @@
 - [Typed References (Ref)](Typed-References)
 - [Caching Managers](Caching-Managers)
 - [Cache Policies & Freshness](Cache-Policies-and-Freshness)
+- [Cross-Process Cache Sync](Cross-Process-Cache-Sync)
 - [One Entity, Many Databases](One-Entity-Many-Databases)
 
 **Operations**

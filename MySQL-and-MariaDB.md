@@ -136,6 +136,25 @@ MySQL/MariaDB implements **every** optional capability, all enforced:
 - ✅ [[Indexing & Queries|Indexing-and-Queries]] — native column + B-tree per declared index.
 - ✅ [[Optimistic Locking]] — the version check is **enforced** (a stale write throws
   `OptimisticLockException`).
+- ⚠️ [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — **no native push feed** (MySQL/MariaDB has
+  no `LISTEN/NOTIFY` equivalent), so cache sync here uses **version polling**.
+
+### Cache sync via version polling
+
+There's no change feed to subscribe to, so the manager's `CacheSync` falls back to polling — set a
+`pollEvery(...)` interval and it version-checks each cache's keys on a daemon thread:
+
+```java
+CacheSync.attach(sqlStorage)
+        .pollEvery(Duration.ofSeconds(10))   // required: this backend can't push
+        .bind(playersManager)
+        .start();
+```
+
+> 📌 **Note** — polling detects an in-place *update* only on a **versioned** descriptor
+> (`@OptimisticLock`); without one it catches deletes only. Latency is one poll interval. The wiring is
+> identical to a push backend — swapping to Mongo/Postgres later just makes it near-instant. See
+> [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]].
 
 ---
 
@@ -145,6 +164,7 @@ MySQL/MariaDB implements **every** optional capability, all enforced:
 - [[PostgreSQL]] · [[H2]] — the other SQL dialects (different quoting / column type / upsert).
 - [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] — the
   capabilities this backend supports.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — version polling (this backend has no push feed).
 - [[The Async API]] — the `CompletableFuture` model.
 - [[Codecs]] — why a JSON codec is required here.
 - [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — driver, HikariCP, and Java-floor versions.

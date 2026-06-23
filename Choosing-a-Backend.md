@@ -48,14 +48,14 @@ Optional features are expressed as **interfaces a `Storage` may implement**, che
 `instanceof` — never as flags. A backend that can't do something simply doesn't implement the
 interface, so the compiler stops you from misusing it.
 
-| Backend | Factory | Transactions | Schema migrations | Secondary indexes | Optimistic locking | Persistence |
-|---|---|:---:|:---:|:---:|:---:|---|
-| **MySQL / MariaDB** | `createSQL` | ✅ | ✅ | ✅ native column + B-tree | ✅ enforced | Durable |
-| **PostgreSQL** | `createPostgreSQL` | ✅ | ✅ | ✅ native column + B-tree | ✅ enforced | Durable |
-| **H2** (mem / file / tcp) | `createH2` | ✅ | ✅ | ✅ native column + B-tree | ❌ *(by design)* | Durable / ephemeral |
-| **MongoDB** | `createMongo` | ✅ *(replica set)* | ✅ | ✅ native index | ✅ enforced | Durable |
-| **Local files** | `createLocalFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | Durable (one file per entity) |
-| **In-memory** | `createInMemory` | ✅ *(no isolation)* | ❌ | ✅ in-memory map | ❌ | Ephemeral |
+| Backend | Factory | Transactions | Schema migrations | Secondary indexes | Optimistic locking | Change feed | Persistence |
+|---|---|:---:|:---:|:---:|:---:|:---:|---|
+| **MySQL / MariaDB** | `createSQL` | ✅ | ✅ | ✅ native column + B-tree | ✅ enforced | ❌ *(poll)* | Durable |
+| **PostgreSQL** | `createPostgreSQL` | ✅ | ✅ | ✅ native column + B-tree | ✅ enforced | ✅ push | Durable |
+| **H2** (mem / file / tcp) | `createH2` | ✅ | ✅ | ✅ native column + B-tree | ❌ *(by design)* | ❌ *(poll)* | Durable / ephemeral |
+| **MongoDB** | `createMongo` | ✅ *(replica set)* | ✅ | ✅ native index | ✅ enforced | ✅ push | Durable |
+| **Local files** | `createLocalFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ❌ *(poll)* | Durable (one file per entity) |
+| **In-memory** | `createInMemory` | ✅ *(no isolation)* | ❌ | ✅ in-memory map | ❌ | ✅ push *(per-process)* | Ephemeral |
 
 A few rows deserve a footnote:
 
@@ -74,6 +74,12 @@ A few rows deserve a footnote:
   index** — they answer queries with a correct-but-slow full scan, yet they still **reject an
   undeclared query field with `IllegalArgumentException` like every other backend**, so a query that
   works on local files keeps working when you swap to SQL.
+- **Change feed** ([[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]) is the `changefeed.ChangeFeedStorage`
+  capability — a backend-native **push** of "entity X changed" so the manager's `CacheSync` can
+  invalidate other instances' caches. **Mongo** (Change Streams), **PostgreSQL** (`LISTEN/NOTIFY`), and
+  **InMemory** push; **MySQL/MariaDB, H2, and local files** have no push feed and use **version polling**
+  instead — same `CacheSync` API, just a poll interval. This is independent of (and complementary to)
+  optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
 
 ---
 
@@ -143,7 +149,7 @@ Each backend page covers its config, construction modes, and dialect quirks:
 
 - [[Quick Start]] — the minimal end-to-end with a chosen backend.
 - [[The Async API]] — the `CompletableFuture` model every backend shares.
-- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] — the
+- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] · [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the
   capabilities the matrix references.
 - [[Codecs]] — JSON-required vs YAML-capable backends.
 - [[Moving Data Between Backends]] — migrate live data across any two backends.

@@ -144,10 +144,11 @@ lost. → [[Caching Managers]]
 
 ### A change in another process isn't visible in my cache. Why?
 
-Cross-process writes are invisible to a local in-memory cache. Bound their staleness with a
-`CachePolicy.ttl(...)`, and/or wire an external invalidation signal to `manager.evict(key)` /
-`manager.invalidate(key)`. Optimistic locking guards *write* staleness, not *read* staleness. →
-[[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
+A local in-memory cache only sees its *own* writes. Wire **`CacheSync`** to fix it: it turns another
+instance's write into a local `invalidate`/`evict` via a backend change feed (Mongo/Postgres) or
+version polling (MySQL/MariaDB) — `CacheSync.attach(storage).pollEvery(d).bind(manager).start()`. Keep a
+`CachePolicy.ttl(...)` as the safety net for a dropped/missed event. Optimistic locking guards *write*
+staleness, not *read* staleness. → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 
 ### My data didn't transfer but no exception was thrown. Where do I look?
 
@@ -175,4 +176,5 @@ Java-8-compatible lines. On Java 11+ you can override HikariCP and H2 to their n
 - [[The Async API]] — exceptional completion and `CompletionException` unwrapping.
 - [[Optimistic Locking]] · [[Transactions]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Codecs]].
 - [[Caching & References|Caching-and-References]] — the manager module and ref binding.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — keep caches fresh across instances.
 - [[Glossary]] · [[API Cheat Sheet]].

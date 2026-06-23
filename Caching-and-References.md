@@ -55,8 +55,8 @@ its `Guild` lives or how it's cached — only that its reference was read throug
 
 ```groovy
 // the manager add-on does NOT pull core in transitively — declare both:
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.2'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.2'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.3'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.3'
 ```
 
 Full coordinates and the Maven snippet are on [[Installation]].
@@ -378,8 +378,10 @@ atomic and stamp-ordered. But the value is shared mutable state, and freshness i
 | **Write staleness** (you save a stale copy over a newer one) | ✅ (versioned backends) | `OptimisticLockException` → auto-evict + reload |
 | **Mutating a swapped-out value** | ❌ | mutate *through* `saveAndCache`, or single-writer discipline |
 
-> ⚠️ **Gotcha** — cross-process writes are invisible to a local cache. Bound them with a TTL and/or
-> wire an external invalidation signal to `manager.evict(key)` / `manager.invalidate(key)`.
+> ⚠️ **Gotcha** — cross-process writes are invisible to a local cache *on their own*. Wire
+> **[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]** (`CacheSync`) to close the gap — it turns
+> another instance's write into a local `invalidate`/`evict` automatically, via a backend change feed
+> (Mongo/Postgres) or version polling (MySQL/MariaDB). Bound the residual staleness with a TTL too.
 
 Invalidation knobs: `invalidate(key)` (mark stale, reload next read), `evict(key)` (remove
 outright), `invalidateAll()`, `clearCache()`, `purgeExpired()` (drop no-longer-fresh entries; returns
@@ -398,6 +400,7 @@ cache is opt-in; freshness is a knob you own.
 ## See also
 
 - [[One Entity, Many Databases|One-Entity-Many-Databases]] — the heterogeneous-backend fan-out, in full.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — keep caches fresh across instances (`CacheSync`).
 - [[Typed References (Ref)|Typed-References]] · [[Caching Managers]] · [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — deep dives.
 - [[Codecs]] — why `RefCodecs` lives in this module and how it relates to core codecs.
 - [[Optimistic Locking]] — the conflict→auto-evict interaction.

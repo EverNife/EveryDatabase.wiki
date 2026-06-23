@@ -31,6 +31,7 @@ New to the library? Walk this path:
 | Evolve your schema safely | [[Schema Migrations]] |
 | Pick the right engine | [[Choosing a Backend]] |
 | Cache hot data & reference entities across collections/databases | [[Caching & References|Caching-and-References]] |
+| Keep those caches fresh across many instances | [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] |
 | Move data between backends | [[Moving Data Between Backends]] |
 | See what the library is logging | [[Logging & Diagnostics|Logging-and-Diagnostics]] |
 

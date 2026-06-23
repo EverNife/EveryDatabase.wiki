@@ -49,9 +49,9 @@ Mongo, and InMemory require a JSON codec. → [[Codecs]]
 ### Capability
 
 An optional feature expressed as an *extra interface* a `Storage` may implement, rather than a boolean
-flag. You check it with `instanceof`. The two are `TransactionalStorage` (`inTransaction(...)`) and
-`SchemaAwareStorage` (`register(...).migrate()`). "Capabilities are interfaces, not flags" is the central
-design idiom. → [[Architecture Overview]]
+flag. You check it with `instanceof`. They are `TransactionalStorage` (`inTransaction(...)`),
+`SchemaAwareStorage` (`register(...).migrate()`), and `ChangeFeedStorage` (`subscribe(...)`).
+"Capabilities are interfaces, not flags" is the central design idiom. → [[Architecture Overview]]
 
 ### Index hint (`IndexHint`) / `@Indexed`
 
@@ -162,6 +162,35 @@ logout). → [[Caching Managers]]
 The result `CachingManager.flushDirty()` returns: the per-key outcome of persisting the dirty write-back
 set in one batch — what saved, and any failures — so a tick/logout flush can be inspected without throwing
 on the first error. → [[Caching Managers]]
+
+### Change feed (`ChangeFeedStorage` / `ChangeEvent`)
+
+The optional core capability for **cross-process cache invalidation**: a backend that can *push* a
+`ChangeEvent` (`collection`, `key`-as-String, `op` = SAVE/DELETE, `version`, `originId`) when an entity
+changes, so other instances learn their cached copy is stale. Implemented by Mongo (Change Streams),
+PostgreSQL (`LISTEN/NOTIFY`), and InMemory (local writes). Complementary to the optimistic lock: locking
+guards *writes*, the feed cures *read* staleness. → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+
+### `CacheSync`
+
+The manager-side **single entry point** that keeps `CachingManager` caches fresh across instances. It
+subscribes to a backend's change feed where one exists (push) and falls back to version polling
+otherwise (pull) — `attach(storage)` for one backend, `auto()` for managers spread across several. Routes
+each event to the right manager's `invalidate`/`evict`. → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+
+### Polling cache sync (`PollingCacheSync`)
+
+The **pull** counterpart for backends without a push feed (MySQL/MariaDB). On an interval it reads the
+current `lock_version` of each manager's *cached* keys via `Repository.versions(...)` and invalidates on
+a version bump / evicts on a backend delete. Update detection needs a versioned descriptor (H2/LocalFile
+report `0`, so polling there catches only deletes). → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+
+### Origin id
+
+The stable identifier of a single `ChangeFeedStorage` *instance*, carried on the events it produces.
+`CacheSync` skips an event whose `originId` matches its own storage (the instance already refreshed its
+own cache write-through). Sources that can't attribute origin (Mongo oplog, DB triggers) leave it empty,
+and the skip simply never fires. → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 
 ---
 

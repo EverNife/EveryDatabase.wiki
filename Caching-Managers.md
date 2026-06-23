@@ -416,16 +416,19 @@ stamp-ordered, but the value is shared mutable state and freshness is bounded:
 | **Write staleness** (you overwrite a newer copy) | ✅ (versioned backends) | `OptimisticLockException` → auto-evict + reload |
 | **Mutating a swapped-out value** | ❌ | mutate *through* `saveAndCache`, or single-writer discipline |
 
-> ⚠️ **Gotcha** — cross-process writes are invisible to a local cache. Bound them with a TTL and/or
-> wire an external invalidation signal (e.g. Redis pub/sub) to `manager.evict(key)` /
-> `manager.invalidate(key)`. Optimistic locking only protects the **write** side, and only on
-> versioned backends that enforce it (MySQL/MariaDB, PostgreSQL, Mongo) — see [[Optimistic Locking]].
+> ⚠️ **Gotcha** — cross-process writes are invisible to a local cache *on their own*. The built-in
+> answer is **[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]** (`CacheSync`): it drives exactly
+> these `invalidate`/`evict` knobs from a backend change feed (Mongo/Postgres) or version polling
+> (MySQL/MariaDB), so you don't hand-wire Redis. Pair it with a TTL as the safety net. Optimistic
+> locking only protects the **write** side, and only on versioned backends that enforce it
+> (MySQL/MariaDB, PostgreSQL, Mongo) — see [[Optimistic Locking]].
 
 ---
 
 ## See also
 
 - [[Caching & References|Caching-and-References]] — the overview this page deepens; start there.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — drive `invalidate`/`evict` from other instances' writes.
 - [[Typed References (Ref)|Typed-References]] — what resolves *through* a manager, and cell memoization.
 - [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — `CachePolicy`, `CacheOptions.maxSize`, `@RefPolicy`, `purgeExpired`.
 - [[One Entity, Many Databases|One-Entity-Many-Databases]] — one manager per type, each on its own backend.

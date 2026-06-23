@@ -74,6 +74,7 @@ CompletableFuture<Boolean> health();
 | `delete(K key)` | `CompletableFuture<Boolean>` | `true` if it existed |
 | `exists(K key)` | `CompletableFuture<Boolean>` | |
 | `count()` | `CompletableFuture<Long>` | |
+| `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` | cheap key+version read; `0` if unversioned/H2; powers cache-sync polling |
 | `all()` | `CompletableFuture<Stream<V>>` | |
 | `findBy(String fieldPath, Object value)` | `CompletableFuture<List<V>>` | declared index only |
 | `query(Query query)` | `CompletableFuture<List<V>>` | declared indexes only |
@@ -169,6 +170,7 @@ if (storage instanceof SchemaAwareStorage schema) {
 |---|---|---|
 | `tx.TransactionalStorage` | `inTransaction(scope -> future)` | SQL (incl. H2), Mongo (replica set), InMemory (no isolation) |
 | `schema.SchemaAwareStorage` | `register(...).migrate()` | SQL, Mongo, LocalFile |
+| `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()` | Mongo, PostgreSQL, InMemory *(others poll)* |
 
 Migration base classes: `SqlMigration` (override `upScript()`), `MongoMigration` (override
 `executeOnDatabase(MongoDatabase)`), `LocalFileMigration` (override `executeOnStorage(LocalFileStorage)`);
@@ -282,10 +284,35 @@ per-ref overridable) — `CacheOptions.builder().policy(...).maxSize(n).build()`
 
 ---
 
+## Cross-process cache sync (`manager.sync`)
+
+Keep `CachingManager` caches fresh across instances — push where the backend supports it, poll where it
+doesn't, behind one API.
+
+```java
+CacheSync sync = CacheSync.attach(storage)     // or CacheSync.auto() for managers on different backends
+        .pollEvery(Duration.ofSeconds(10))     // required only if `storage` can't push
+        .bind(guilds)                          // bind(manager) or bind(manager, str -> myKey(str))
+        .includeOwnOrigin()                    // optional: process this instance's own events too
+        .onError(t -> log.warn(t))             // optional: surface key-parse / poll errors
+        .start();
+sync.close();                                  // idempotent; pollOnce() for a synchronous cycle (tests)
+
+// pull primitive, used directly:
+PollingCacheSync.every(Duration.ofSeconds(10)).bind(guilds).start();
+```
+
+`SAVE → invalidate`, `DELETE → evict`. Built-in key parsers: `String`/`UUID`/`Long`/`Integer` (pass an
+explicit parser for composite/record keys). Push backends: **Mongo** (Change Streams), **PostgreSQL**
+(`LISTEN/NOTIFY`), **InMemory**; the rest poll via `Repository.versions(...)`. Delivery is at-least-once
+and (Postgres) lossy — keep a TTL as the safety net. See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]].
+
+---
+
 ## See also
 
 - [[The Async API]] — the `CompletableFuture` model every call shares.
 - [[CRUD Operations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] · [[Transactions]] · [[Schema Migrations]].
 - [[Codecs]] · [[Defining Entities]] · [[Choosing a Backend]].
-- [[Caching & References|Caching-and-References]] — the manager add-on in full.
+- [[Caching & References|Caching-and-References]] · [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the manager add-on in full.
 - [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] · [[FAQ / Troubleshooting|FAQ]] · [[Glossary]] · [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].

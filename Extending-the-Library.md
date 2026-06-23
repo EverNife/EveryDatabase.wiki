@@ -184,9 +184,33 @@ public final class GuildManager extends CachingManager<UUID, Guild> {
 }
 ```
 
-The cache internals (the cell/stamp model, LRU store, tombstones) are **not** extension points — they're
-package-private and load-bearing for the concurrency guarantees. Configure behavior through `CacheOptions` and
-`CachePolicy`, not by reaching inside. See [[Caching Managers]] and [[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
+### Subclassing the cache internals
+
+For most needs you **configure** through `CacheOptions` and `CachePolicy` and never touch the internals.
+But the cache layer is now deliberately **open for extension**: the `manager.cache` classes
+(`CacheEntry`, `CacheOptions`, `CachePolicy`, `LruCacheStore`) are **non-final with `protected`
+members**, and `CachingManager` itself is non-final and exposes its key fields (`store`, `repository`,
+`options`, `stampGen`, …) as `protected`. So a deployment can subclass — for example, to add cache
+metrics, or to swap `LruCacheStore`'s backing map for a lock-striped one (e.g. Caffeine):
+
+```java
+public class MeteredLruCacheStore<K, V> extends LruCacheStore<K, V> {
+    public MeteredLruCacheStore(int maxSize) { super(maxSize); }
+
+    @Override public CacheEntry<V> get(K key) {
+        CacheEntry<V> e = super.get(key);
+        metrics.record(e == null ? "miss" : "hit");
+        return e;
+    }
+}
+```
+
+> ⚠️ **Gotcha** — the cell/stamp/tombstone model is load-bearing for the concurrency guarantees (a
+> monotonic stamp is what stops a slow reload regressing a newer write or resurrecting a newer delete).
+> Subclass to *observe* or *swap the backing map*, but preserve the stamp ordering of the compound
+> operations (`installColdMiss`, `tombstone`, `markStale`) or you reintroduce the races they exist to
+> prevent. Prefer `CacheOptions`/`CachePolicy` whenever it suffices. See [[Caching Managers]] and
+> [[Cache Policies & Freshness|Cache-Policies-and-Freshness]].
 
 ---
 
@@ -213,6 +237,8 @@ Be honest about the boundary so you don't build against something that isn't the
 | Customize JSON/YAML | ✅ | pass your own `ObjectMapper` to the built-in codecs |
 | Make a custom mapper **ref-aware** | ✅ | `new RefModule(registry)` / `RefCodecs.newMapper(registry)` |
 | Name + policy a cache per type | ✅ | subclass `CachingManager` |
+| Add cache metrics / swap the backing map | ✅ | subclass `manager.cache` classes (non-final, `protected`) — preserve the stamp ordering |
+| Invalidate caches across instances | ✅ | wire `CacheSync` — see [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] |
 | Route logs anywhere | ✅ | `StorageLogSinks.installDefault(...)` |
 | Add a new **`IndexHint.fieldType`** | ❌ | use the existing types (`string`/`integer`/`bigInt`/`decimal`/`bool`/`timestamp`) — see [[Indexing & Queries|Indexing-and-Queries]] |
 | Add native **OR** to `Query` | ❌ | union two queries client-side — see [[Indexing & Queries|Indexing-and-Queries]] |

@@ -113,6 +113,23 @@ PostgreSQL implements **every** optional capability, all enforced:
 - ✅ [[Indexing & Queries|Indexing-and-Queries]] — native column + B-tree per declared index.
 - ✅ [[Optimistic Locking]] — the version check is **enforced** (a stale write throws
   `OptimisticLockException`).
+- ✅ [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — a **push** change feed via `LISTEN/NOTIFY`
+  (`changefeed.ChangeFeedStorage`), so other instances invalidate their caches when one writes.
+
+### Cache sync via `LISTEN/NOTIFY`
+
+`PostgreSqlStorage` implements `ChangeFeedStorage`: after each successful write it issues a `pg_notify`
+on a shared channel, and a dedicated listener connection delivers the events. Zero extra infrastructure —
+no broker. Wire it through `CacheSync`:
+
+```java
+CacheSync.attach(pgStorage).bind(playersManager).start();   // -> push, no pollEvery needed
+```
+
+> ⚠️ **Gotcha** — `NOTIFY` is **fire-and-forget**: an instance disconnected during a notification misses
+> it. Pair the bound managers with a `CachePolicy.ttl(...)` so a dropped event self-heals. The driver is
+> `runtimeOnly`, so the listener reaches `getNotifications` reflectively — no compile dependency added.
+> See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]].
 
 > 💡 **Tip** — for integration tests without a real PostgreSQL server, point an [[H2]] in-memory
 > storage at `jdbc:h2:mem:testdb;MODE=PostgreSQL` and use `createH2` instead — handy for CI, though
@@ -125,7 +142,7 @@ PostgreSQL implements **every** optional capability, all enforced:
 - [[Choosing a Backend]] — the full capability matrix and decision guide.
 - [[MySQL & MariaDB|MySQL-and-MariaDB]] — the shared `SqlConfig`/`PoolTuning` details.
 - [[H2]] — the embedded SQL dialect (and the PostgreSQL-mode test trick).
-- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] — the
+- [[Transactions]] · [[Schema Migrations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] · [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the
   capabilities this backend supports.
 - [[The Async API]] — the `CompletableFuture` model.
 - [[Codecs]] — why a JSON codec is required here.
