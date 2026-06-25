@@ -196,6 +196,55 @@ The operators:
 
 ---
 
+## Ordering & pagination (`QueryOptions`)
+
+`query` has a second overload that takes a `QueryOptions` — result **ordering** and **pagination**
+(`limit`/`offset`) pushed down to the storage, so you fetch a sorted page or a top-N instead of
+loading the whole collection and sorting in memory. Pair it with `Query.all()` (matches every
+entity) for leaderboards and plain pages:
+
+```java
+CompletableFuture<List<V>> query(Query query, QueryOptions options);
+
+// Top 10 by score, highest first
+List<TestPlayer> top10 = repo.query(
+        Query.all(),
+        QueryOptions.builder().descending("score").limit(10).build()).join();
+
+// Page 2 (size 20), ascending — filter first, then order + page
+List<TestPlayer> page2 = repo.query(
+        Query.eq("world", "world_nether"),
+        QueryOptions.builder().ascending("score").offset(20).limit(20).build()).join();
+```
+
+The builder is small: `ascending(field)` / `descending(field)` (or `orderBy(field, order)`),
+`limit(int)`, `offset(int)`. `QueryOptions.none()` is the no-op the single-arg `query(Query)`
+delegates to.
+
+### The cross-backend ordering contract
+
+Ordering and pagination behave **identically on every backend**, so a query keeps returning the same
+page after you swap the storage (the `[base]` ordering tests in
+`core/src/test/java/.../modules/AbstractStorageTest.java` assert this on all backends at once):
+
+- **`orderBy` must be a declared index field** — same rule as query conditions; an undeclared field
+  throws `IllegalArgumentException`.
+- **`NULL` / missing values sort as the smallest value** — first ascending, last descending.
+- **Ties break by the entity key** (always ascending). A page is therefore stable: two entities that
+  share a sort value never swap across pages or get dropped. Pagination with only `limit`/`offset`
+  (no `orderBy`) is ordered by key for the same reason.
+
+> ⚠️ **Gotcha — `limit(0)` is *unbounded*, not empty.** A zero limit means "no limit"; only a
+> positive limit caps the result. A **negative** `limit`/`offset` is rejected up front with
+> `IllegalArgumentException` (it is not silently clamped).
+
+> 🧭 **Decision — order on something indexed.** Because ordering rides the same `_idx_<field>` machinery
+> as filtering, the field must be declared. On SQL/Mongo this means the sort uses a real index; on
+> LocalFile/GroupedFile it orders during the full scan. If you need to page a field you don't otherwise
+> query, declare it as an index anyway so the order is supported and consistent.
+
+---
+
 ## TIMESTAMP fields are epoch-millis everywhere
 
 A `timestamp` index accepts `Instant` or `LocalDateTime` in queries, and the entity field itself may
