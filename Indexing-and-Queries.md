@@ -243,6 +243,58 @@ page after you swap the storage (the `[base]` ordering tests in
 > LocalFile/GroupedFile it orders during the full scan. If you need to page a field you don't otherwise
 > query, declare it as an index anyway so the order is supported and consistent.
 
+### Page responses — `querySlice`, `queryPage`, `count`
+
+`query` returns a plain `List`. For navigation metadata there are two richer results, both taking the
+same `QueryOptions` (use `.page(n, size)` for 0-based paging):
+
+```java
+// Slice — content + hasNext (reads one extra row to decide). No COUNT.
+Slice<TestPlayer> slice = repo.querySlice(
+        Query.all(), QueryOptions.builder().descending("score").page(0, 10).build()).join();
+slice.nextPageRequest().ifPresent(next -> repo.querySlice(Query.all(), next));   // advance one page
+
+// Page — adds totalElements / totalPages via an extra count(Query).
+Page<TestPlayer> page = repo.queryPage(
+        Query.all(), QueryOptions.builder().descending("score").page(2, 10).build()).join();
+// page.totalElements() == 237, page.totalPages() == 24, page.number() == 2 (0-based)
+Page<String> names = page.map(p -> p.getName());   // transform content, keep the metadata
+
+long inNether = repo.count(Query.eq("world", "world_nether")).join();   // filtered count, no rows fetched
+```
+
+> 💡 **Tip** — `Page` is a `Slice` with `totalElements`/`totalPages`. Prefer `querySlice`/`query` when you
+> don't need the total: only `queryPage` pays for the `count`.
+
+> ⚠️ **Gotcha** — the count and the page are read separately (not atomic), so under concurrent writes
+> `totalElements` can disagree with `content` by one. This matches Spring Data's `Page`.
+
+### Keyset (cursor) pagination — `queryAfter`
+
+For deep paging or "load more" / infinite scroll, `queryAfter` seeks by the **position** of the last
+row instead of an offset — it never scans-and-discards a prefix, so it stays fast at any depth. It
+returns a forward-only `Slice` with **no total**, stable under concurrent inserts/deletes:
+
+```java
+Cursor cursor = Cursor.start("score", IndexHint.Order.DESCENDING);
+Slice<TestPlayer> p1 = repo.queryAfter(Query.all(), cursor, 10).join();
+if (p1.hasNext()) {
+    Slice<TestPlayer> p2 = repo.queryAfter(Query.all(), p1.nextCursor().get(), 10).join();
+}
+
+// Stateless transport (command arg / GUI button payload)
+String token = p1.nextCursor().get().encode();
+Slice<TestPlayer> resumed = repo.queryAfter(Query.all(), Cursor.decode(token), 10).join();
+```
+
+The cursor carries the order, so you set it only once (in `Cursor.start`); each `Slice` yields the next
+one via `nextCursor()`. The order field must be a declared index, and the same NULL=least / key
+tie-break order applies — so cursor paging is consistent across every backend.
+
+> 🧭 **Decision — offset vs keyset.** Use `queryPage` for "page X of N" admin screens on small finite
+> sets (it can jump to any page and shows the total). Use `queryAfter` for feeds, killfeeds, logs and
+> large/deep lists (fast, stable, forward-only, no total, no jump-to-page).
+
 ---
 
 ## TIMESTAMP fields are epoch-millis everywhere
