@@ -108,18 +108,63 @@ Codec<PlayerData> nice    = JacksonJsonCodec.pretty(PlayerData.class);  // inden
 Both report `contentType()` `application/json`, so both are accepted by every backend. The pretty
 variant is meant for LocalFile, where a human opens the files.
 
-Need custom serializers, date formats, or modules? Pass your own `ObjectMapper`:
+The default mapper is **batteries-included** (see [the profiles below](#the-default-mapper--jacksonconfig-profiles)),
+so `java.time`, `Optional`, etc. already round-trip with no setup. Pass your own `ObjectMapper` only
+for *truly* custom needs — or apply an EveryDatabase profile to your own mapper so it keeps the
+storage defaults:
 
 ```java
-ObjectMapper mapper = JsonMapper.builder()
-        .addModule(new JavaTimeModule())
-        .build();
+ObjectMapper mapper = JacksonConfig.storageSafe(new JsonMapper());
+mapper.registerModule(new MyCustomModule());        // your extras, on top of the defaults
 Codec<PlayerData> codec = new JacksonJsonCodec<>(PlayerData.class, mapper);
 ```
 
 > 📌 **Note** — Jackson here is **2.x** (`com.fasterxml.jackson`, `jackson-databind`). Keep your
 > imports on the `com.fasterxml.jackson.*` packages — *not* the `tools.jackson` packages of Jackson
 > 3.x. Versions live on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
+
+---
+
+## The default mapper — `JacksonConfig` profiles
+
+`new JacksonJsonCodec<>(Type.class)` (and the YAML codec) build their mapper with
+**`JacksonConfig.storageSafe(...)`** — a batteries-included default tuned for storage:
+
+- **`java.time` + `Optional` modules registered** (`Instant`, `LocalDate`, `Duration`, `Optional<T>`, … just work);
+- **dates as ISO-8601 text**, not numeric epochs;
+- **map entries ordered alphabetically by key** → deterministic, diff-friendly bytes regardless of the `Map` implementation or insertion order;
+- **unknown properties tolerated on read**, so a field removed in newer code doesn't break old stored data.
+
+Three profiles are available via `JacksonConfig`; apply any of them to a JSON **or** YAML mapper
+(`YAMLMapper extends ObjectMapper`):
+
+| Behaviour | `baseReadContract` | `storageSafe` (default) | `compact` |
+|---|---|---|---|
+| `Instant` / absolute dates | numeric epoch | **ISO-8601 text** | ISO-8601 text |
+| `LocalDate` / `LocalDateTime` | numeric array `[y,m,d,…]` | **ISO-8601 text** | ISO-8601 text |
+| `Duration` | numeric | **ISO-8601 (`PT1M30S`)** | ISO-8601 |
+| Map key order | alphabetical (sorted by key) | alphabetical (sorted by key) | alphabetical (sorted by key) |
+| `null` properties | kept | kept | **dropped** |
+| empty `Optional` | kept (as `null`) | kept (as `null`) | **dropped** |
+| Typical use | the shared read contract | **everything** | hot / large collections |
+
+All three share one **frozen read contract** (the modules + tolerate-unknown + the alphabetical map
+ordering). `storageSafe` and `compact` differ *only* in that `compact` omits null/absent properties
+(`JsonInclude.Include.NON_ABSENT`) — same dates, same ordering. That makes them **fully
+interchange-compatible**: any profile reads what any other wrote, so you can switch a collection
+between `storageSafe` and `compact` without migrating data.
+
+```java
+// All three accept any ObjectMapper subtype and return it, configured:
+ObjectMapper safe    = JacksonConfig.storageSafe(new JsonMapper());   // the codec default
+ObjectMapper small   = JacksonConfig.compact(new JsonMapper());       // drops null/absent
+ObjectMapper yamlSafe= JacksonConfig.storageSafe(new YAMLMapper());   // same rules, YAML syntax
+```
+
+> 🔎 **Indexing uses the codec's own mapper.** A Jackson codec exposes its `ObjectMapper` through the
+> `ObjectMapperAware` capability, so the secondary-index tree is built with the **same** configuration
+> the entity is persisted with — the indexed form of a field can never disagree with the stored form.
+> A non-Jackson codec simply doesn't implement it, and indexing falls back to the default mapper.
 
 ---
 
