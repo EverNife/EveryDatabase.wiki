@@ -38,7 +38,7 @@ Four required pieces: the **types** (in `builder`), the **collection**, the **ke
 | `.collection(String)` | ✅ | the logical collection/table/directory name (validated — see below) |
 | `.keyExtractor(Function<V, K>)` | ✅ | how to read an entity's key |
 | `.codec(Codec<V>)` | ✅ | the serialization strategy |
-| `.index(IndexHint)` | optional | a manual secondary index (see [[Indexing|Indexing-and-Queries]]) |
+| `.index(IndexHint)` | optional | a manual secondary index (see [Indexing](Indexing-and-Queries)) |
 | `.version(getter, setter)` / `.versioned()` | optional | optimistic locking (see [[Optimistic Locking]]) |
 | `.build()` | ✅ | validates, scans annotations, returns the immutable descriptor |
 

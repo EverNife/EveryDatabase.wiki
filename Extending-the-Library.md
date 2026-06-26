@@ -238,10 +238,10 @@ Be honest about the boundary so you don't build against something that isn't the
 | Make a custom mapper **ref-aware** | ✅ | `new RefModule(registry)` / `RefCodecs.newMapper(registry)` |
 | Name + policy a cache per type | ✅ | subclass `CachingManager` |
 | Add cache metrics / swap the backing map | ✅ | subclass `manager.cache` classes (non-final, `protected`) — preserve the stamp ordering |
-| Invalidate caches across instances | ✅ | wire `CacheSync` — see [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] |
+| Invalidate caches across instances | ✅ | wire `CacheSync` — see [Cross-Process Cache Sync](Cross-Process-Cache-Sync) |
 | Route logs anywhere | ✅ | `StorageLogSinks.installDefault(...)` |
-| Add a new **`IndexHint.fieldType`** | ❌ | use the existing types (`string`/`integer`/`bigInt`/`decimal`/`bool`/`timestamp`) — see [[Indexing & Queries|Indexing-and-Queries]] |
-| Add native **OR** to `Query` | ❌ | union two queries client-side — see [[Indexing & Queries|Indexing-and-Queries]] |
+| Add a new **`IndexHint.fieldType`** | ❌ | use the existing types (`string`/`integer`/`bigInt`/`decimal`/`bool`/`timestamp`) — see [Indexing & Queries](Indexing-and-Queries) |
+| Add native **OR** to `Query` | ❌ | union two queries client-side — see [Indexing & Queries](Indexing-and-Queries) |
 | Write a brand-new **backend module** | ⚠️ | not a stable published SPI. The `modules/*` packages (`sql`, `mongo`, `localfile`, `memory`) are internal; subclassing `SqlStorage` for a new dialect works but is unversioned territory — open an issue first. |
 
 > 🧭 **Decision** — need a new **SQL dialect**? The existing pattern is a thin subclass of `SqlStorage`

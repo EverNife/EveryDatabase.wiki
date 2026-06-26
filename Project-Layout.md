@@ -85,11 +85,11 @@ How the packages map to the docs:
 |---|---|---|
 | *(root)* | the core contract + the `Storages` factory | [[Architecture Overview]] · [[The Async API]] |
 | `codec/` | serialization strategy | [[Codecs]] |
-| `query/` | secondary indexes + queries | [[Indexing & Queries|Indexing-and-Queries]] |
+| `query/` | secondary indexes + queries | [Indexing & Queries](Indexing-and-Queries) |
 | `versioned/` | optimistic locking | [[Optimistic Locking]] |
 | `tx/` | transactional capability | [[Transactions]] |
 | `schema/` | migration capability | [[Schema Migrations]] |
-| `log/` | logging config + sinks | [[Logging & Diagnostics|Logging-and-Diagnostics]] |
+| `log/` | logging config + sinks | [Logging & Diagnostics](Logging-and-Diagnostics) |
 | `transfer/` | cross-backend copy | [[Moving Data Between Backends]] |
 | `modules/*` | per-backend implementations | [[Choosing a Backend]] and the per-backend pages |
 

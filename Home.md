@@ -25,15 +25,15 @@ New to the library? Walk this path:
 | You want to… | Go to |
 |---|---|
 | Read & write entities | [[CRUD Operations]] |
-| Secondary-index & query fields | [[Indexing & Queries|Indexing-and-Queries]] |
+| Secondary-index & query fields | [Indexing & Queries](Indexing-and-Queries) |
 | Guard against concurrent writers | [[Optimistic Locking]] |
 | Run atomic units of work | [[Transactions]] |
 | Evolve your schema safely | [[Schema Migrations]] |
 | Pick the right engine | [[Choosing a Backend]] |
-| Cache hot data & reference entities across collections/databases | [[Caching & References|Caching-and-References]] |
-| Keep those caches fresh across many instances | [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] |
+| Cache hot data & reference entities across collections/databases | [Caching & References](Caching-and-References) |
+| Keep those caches fresh across many instances | [Cross-Process Cache Sync](Cross-Process-Cache-Sync) |
 | Move data between backends | [[Moving Data Between Backends]] |
-| See what the library is logging | [[Logging & Diagnostics|Logging-and-Diagnostics]] |
+| See what the library is logging | [Logging & Diagnostics](Logging-and-Diagnostics) |
 
 ## Pick a backend
 
