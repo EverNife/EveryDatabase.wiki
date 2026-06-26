@@ -88,6 +88,21 @@ implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.3'
 implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.3'
 ```
 
+Maven:
+
+```xml
+<dependency>
+  <groupId>br.com.finalcraft.everydatabase</groupId>
+  <artifactId>everydatabase-manager</artifactId>
+  <version>1.0.3</version>
+</dependency>
+<dependency>
+  <groupId>br.com.finalcraft.everydatabase</groupId>
+  <artifactId>everydatabase-core</artifactId>
+  <version>1.0.3</version>
+</dependency>
+```
+
 It's an extra feature layer — see [[Caching & References|Caching-and-References]].
 
 ---

@@ -208,10 +208,15 @@ evicted. Call `purgeExpired()` periodically and/or bound the store with `maxSize
 ### Accessors
 
 ```java
-Repository<UUID, Guild> repo = guilds.repository();   // the UNCACHED backend (queries, bypassing reads)
+Repository<UUID, Guild> repo = guilds.repository();    // the UNCACHED backend (queries, bypassing reads)
 Class<Guild>            type = guilds.type();
-int                     size = guilds.cachedSize();   // live cells only — tombstones are NOT counted
+int                     size = guilds.cachedSize();    // live cells only — tombstones are NOT counted
+Collection<Guild>       live = guilds.cachedValues();  // snapshot of the live cached values (bulk iteration)
 ```
+
+`cachedValues()` returns a point-in-time snapshot of the values currently held in the identity map
+(live cells only, no tombstones) — handy for iterating or flushing the hot set without touching the
+backend. It's a copy: mutating the returned collection doesn't affect the cache.
 
 `repository()` is your escape hatch for `query(...)`, `findBy(...)`, `count()`, and any
 cache-bypassing read; see [[Indexing & Queries|Indexing-and-Queries]] and [[CRUD Operations]].
