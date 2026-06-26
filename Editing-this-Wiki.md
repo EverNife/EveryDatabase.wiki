@@ -135,7 +135,7 @@ The conventions in brief:
 - **Callouts** (exact markers): `> 💡 **Tip** — …`, `> 📌 **Note** — …`, `> ⚠️ **Gotcha** — …`,
   `> 🧭 **Decision** — …`.
 - **Versions live in exactly one page** — [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]]. Pin artifact
-  coordinates to **1.0.3**, but never restate a dependency version elsewhere; link there instead.
+  coordinates to **1.0.4**, but never restate a dependency version elsewhere; link there instead.
 - **English only**, matching the codebase convention.
 
 ---

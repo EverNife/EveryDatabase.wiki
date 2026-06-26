@@ -14,8 +14,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.3' // Only this one is necessary
-   // implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.3' // Separated module to handle cache and references
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4' // Only this one is necessary
+   // implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.4' // Separated module to handle cache and references
 }
 ```
 
@@ -32,7 +32,7 @@ dependencies {
 <dependency>
   <groupId>br.com.finalcraft.everydatabase</groupId>
   <artifactId>everydatabase-core</artifactId>
-  <version>1.0.3</version>
+  <version>1.0.4</version>
 </dependency>
 ```
 
@@ -56,7 +56,7 @@ exclude any library by declaring your own. This is the only flavor where version
 possible — see the recipes on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.3'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
 ```
 
 ### `everydatabase-libby` — runtime download
@@ -84,8 +84,8 @@ Typed references between entities and per-type caching live in a separate, optio
 core flavor):
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.3'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.3'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.4'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
 ```
 
 Maven:
@@ -94,12 +94,12 @@ Maven:
 <dependency>
   <groupId>br.com.finalcraft.everydatabase</groupId>
   <artifactId>everydatabase-manager</artifactId>
-  <version>1.0.3</version>
+  <version>1.0.4</version>
 </dependency>
 <dependency>
   <groupId>br.com.finalcraft.everydatabase</groupId>
   <artifactId>everydatabase-core</artifactId>
-  <version>1.0.3</version>
+  <version>1.0.4</version>
 </dependency>
 ```
 
