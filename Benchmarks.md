@@ -20,21 +20,20 @@ backend, run with:
 
 ## Results (10,000 records)
 
-Each backend ran the identical scenario. Times are **wall-clock milliseconds** straight from the
-suite's report; the throughput columns are computed from those raw times (see
-[the ops/s note](#a-note-on-the-suites-printed-opss)).
+Each backend ran the identical scenario. Both the millisecond times and the ops/second throughput
+come **straight from the suite's report**, which times each phase with `System.nanoTime()`.
 
 ### Write throughput
 
 | Backend | Insert 10k | Bulk `saveAll` (10,334) | Update 1,001 | Delete 101 | Total run |
 |---|--:|--:|--:|--:|--:|
-| **InMemory** | 178 ms · ~56,000/s | 89 ms · ~116,000/s | 9 ms | 3 ms | **0.66 s** |
-| **H2 (embedded)** | 318 ms · ~31,000/s | 247 ms · ~42,000/s | 20 ms | 16 ms | **1.04 s** |
-| **MongoDB** | 956 ms · ~10,500/s | 890 ms · ~11,600/s | 110 ms | 288 ms | **3.11 s** |
-| **PostgreSQL** | 5,612 ms · ~1,780/s | 5,530 ms · ~1,870/s | 545 ms | 181 ms | **12.30 s** |
-| **MariaDB** | 12,365 ms · ~810/s | 12,267 ms · ~840/s | 1,185 ms | 140 ms | **26.46 s** |
-| **LocalFile** | 5,904 ms · ~1,690/s | 12,226 ms · ~850/s | 2,181 ms | 1,006 ms | **35.88 s** |
-| **GroupedFile** | 5,431 ms · ~1,840/s | 23,661 ms · ~440/s | 5,063 ms | 5,982 ms | **69.49 s** |
+| **InMemory** | 162 ms · ~62,000/s | 80 ms · ~129,000/s | 9 ms | 2 ms | **0.64 s** |
+| **H2 (embedded)** | 297 ms · ~34,000/s | 243 ms · ~42,000/s | 20 ms | 12 ms | **0.97 s** |
+| **MongoDB** | 814 ms · ~12,000/s | 896 ms · ~11,500/s | 96 ms | 246 ms | **2.83 s** |
+| **PostgreSQL** | 5,558 ms · ~1,800/s | 5,554 ms · ~1,860/s | 558 ms | 179 ms | **12.26 s** |
+| **MariaDB** | 12,362 ms · ~810/s | 12,366 ms · ~840/s | 1,185 ms | 143 ms | **26.53 s** |
+| **LocalFile** | 5,165 ms · ~1,940/s | 12,165 ms · ~850/s | 2,162 ms | 979 ms | **34.17 s** |
+| **GroupedFile** | 5,497 ms · ~1,820/s | 22,746 ms · ~450/s | 4,806 ms | 5,674 ms | **68.39 s** |
 
 ### Read / query latency
 
@@ -43,13 +42,13 @@ is better.
 
 | Backend | Avg per query | Notes |
 |---|--:|---|
-| **InMemory** | 5.3 ms | in-memory `Map` index |
-| **H2 (embedded)** | 5.4 ms | real B-tree index |
-| **PostgreSQL** | 6.1 ms | real B-tree index |
-| **MariaDB** | 7.7 ms | real B-tree index |
-| **MongoDB** | 18.0 ms | native index; localhost round-trip per query |
-| **LocalFile** | 500.6 ms | ⚠️ **full scan** — deserializes every file, every query |
-| **GroupedFile** | 1,004.3 ms | ⚠️ **full scan** — parses the whole group, every query |
+| **H2 (embedded)** | 5.1 ms | real B-tree index |
+| **InMemory** | 5.8 ms | in-memory `Map` index |
+| **PostgreSQL** | 5.9 ms | real B-tree index |
+| **MariaDB** | 7.1 ms | real B-tree index |
+| **MongoDB** | 16.5 ms | native index; localhost round-trip per query |
+| **LocalFile** | 472 ms | ⚠️ **full scan** — deserializes every file, every query |
+| **GroupedFile** | 1,013 ms | ⚠️ **full scan** — parses the whole group, every query |
 
 ---
 
@@ -66,7 +65,7 @@ is better.
   index** — every query is a **full scan** (500 ms / 1,000 ms per query at 10k), and that gap grows
   linearly with the dataset.
 - **GroupedFile is the slowest at scale.** Its write/delete rewrite the whole group file, so
-  `saveAll` (23.7 s) and the 101 deletes (~59 ms each) dominate. It's built for *small* grouped
+  `saveAll` (22.7 s) and the 101 deletes (~56 ms each) dominate. It's built for *small* grouped
   datasets, not 10k-row churn.
 
 ---
@@ -98,32 +97,27 @@ See [[Choosing a Backend]] for the feature-by-feature (non-performance) comparis
    takeaway, not the milliseconds.**
 4. **10k records.** File-backend query cost is **O(N)** (full scan); the SQL/Mongo advantage on reads
    widens at larger datasets and narrows at tiny ones.
-5. <a id="a-note-on-the-suites-printed-opss"></a>**The suite's printed `ops/s` is clamped and
-   misleading for fast backends.** It computes `records / max(1.0, seconds)`, so any sub-second phase
-   reports `ops/s == record count` (e.g. a 178 ms insert prints "10,000 ops/s"). The throughput
-   figures on this page are recomputed from the **raw millisecond** timings instead.
 
 ---
 
 ## Worth adding to the benchmark (future work)
 
-While compiling this page, a few gaps in `AbstractStorageStressTest` stood out — candidates to make
-the benchmark more trustworthy and more representative:
+The `ops/s` clamp has since been **fixed** — the suite now times every phase with `System.nanoTime()`
+and reports throughput directly (no 1-second floor), which is why the numbers above are taken straight
+from its report. Remaining candidates to make the benchmark more trustworthy and representative:
 
-1. **Fix the `ops/s` clamp** — use `System.nanoTime()` and stop flooring the denominator at 1 s, so
-   fast backends report real throughput instead of the record count.
-2. **Warm-up + multiple iterations**, reporting the **median**, to remove JIT/cold-cache noise.
-3. **Per-record latency** for single `save()` / `find()` (not just batch `saveAll`) — exposes the
+1. **Warm-up + multiple iterations**, reporting the **median**, to remove JIT/cold-cache noise.
+2. **Per-record latency** for single `save()` / `find()` (not just batch `saveAll`) — exposes the
    transaction-per-op and per-file-fsync cost that batching hides.
-4. **Concurrent workload** (parallel readers/writers) to exercise the async API, connection pooling
+3. **Concurrent workload** (parallel readers/writers) to exercise the async API, connection pooling
    and the virtual-thread executor — closer to real server load.
-5. **Multiple dataset sizes** (1k / 10k / 100k) to *show* the O(N) full-scan vs O(log N) index curve
+4. **Multiple dataset sizes** (1k / 10k / 100k) to *show* the O(N) full-scan vs O(log N) index curve
    instead of asserting it.
-6. **`find` / `findMany` throughput in the summary** (currently only a phase-percentage line).
-7. **Pagination, `count()`, and `versions()`** (the cache-sync poll) throughput — all are real hot
+5. **`find` / `findMany` throughput in the summary** (currently only a phase-percentage line).
+6. **Pagination, `count()`, and `versions()`** (the cache-sync poll) throughput — all are real hot
    paths not covered today.
-8. **Memory footprint sampling** for InMemory and the manager cache.
-9. **Machine-readable export** (CSV/JSON) so runs can be diffed for regressions over time.
+7. **Memory footprint sampling** for InMemory and the manager cache.
+8. **Machine-readable export** (CSV/JSON) so runs can be diffed for regressions over time.
 
 ---
 
