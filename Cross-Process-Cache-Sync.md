@@ -96,9 +96,9 @@ push matters. Polling works everywhere through `Repository.versions(...)`.
 | **MongoDB** | ✅ | Change Streams (resumable; needs a **replica set**) | ✅ | n/a (push) |
 | **PostgreSQL** | ✅ | `LISTEN/NOTIFY` (fire-and-forget) | ✅ | n/a (push) |
 | **InMemory** | ✅ | local-write callback (per-process reference impl) | ✅ | n/a (push) |
-| **MySQL / MariaDB** | ❌ | — | ✅ (primary) | ✅ versioned only |
-| **H2** | ❌ | — | ✅ | ❌ deletes only |
-| **LocalFile** | ❌ *(v1)* | — | ✅ (full scan) | ❌ deletes only |
+| **MySQL / MariaDB** | ❌ | **Jedis pub/sub (opt-in)** | ✅ (primary) | ✅ versioned only |
+| **H2** | ❌ | **Jedis pub/sub (opt-in)** | ✅ | ❌ deletes only |
+| **LocalFile** | ❌ *(v1)* | **Jedis pub/sub (opt-in)** | ✅ (full scan) | ❌ deletes only |
 
 A few footnotes:
 
@@ -115,6 +115,9 @@ A few footnotes:
   catches **deletes only** because they don't enforce `lock_version` (every existing key reports
   version `0`, so an in-place update is invisible to the poller — see
   [[Optimistic Locking]]).
+- **Jedis pub/sub** (the **Transport** column) is an **opt-in** third mechanism that gives the feedless
+  backends *real push* (lower latency than polling, and no per-key version-check load on the DB). See
+  [the pub/sub transport section](#jedis-transport) below — and the rule of thumb on **when it's worth it**.
 
 ---
 
@@ -189,6 +192,190 @@ CacheSync sync = CacheSync.auto()
 
 > 📌 **Note** — `auto()` needs each manager to carry its storage, which is true for any manager built
 > through `RefRegistry.manager(...)` or the `CachingManager(descriptor, storage, …)` constructors.
+
+---
+
+<a id="jedis-transport"></a>
+## Pub/sub transport over Redis/Valkey (`everydatabase-manager-jedis`)
+
+The third mechanism: an **explicit pub/sub transport**, decoupled from the data backend. Where a backend
+has **no native feed** (MySQL/MariaDB, H2, LocalFile), `CacheSync` would otherwise fall back to
+**polling**; a transport replaces that poll with **real push** over a Redis/Valkey channel — lower
+latency, and no periodic `versions(...)` load on your database.
+
+> 🧭 **When is it worth it?**
+> - ✅ **Use it on a feedless backend** (MySQL/MariaDB/H2/...): the sweet spot. You go from "poll every
+>   N seconds" to instant push, and the database stops answering version-check queries on a timer.
+> - 🤷 **Already on Mongo or PostgreSQL?** They have a **native** change feed (Change Streams /
+>   `LISTEN/NOTIFY`) that already pushes — adding Jedis buys you **little** and just adds a server to
+>   run. Only reach for it to get one uniform channel across mixed backends, or to move invalidation
+>   traffic off the database. Otherwise stick with the native feed.
+> - ❌ **Single instance?** You don't need cache sync at all.
+
+An **optional add-on module** — declare it alongside `everydatabase-manager` and `everydatabase-core`
+(it brings the Jedis client; nothing else does). Available from **1.0.5**:
+
+```groovy
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.5'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.5'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.5'
+```
+
+### Wiring it: `.via(transport)`
+
+```java
+import br.com.finalcraft.everydatabase.manager.sync.CacheSync;
+import br.com.finalcraft.everydatabase.manager.sync.CacheSyncTransport;
+import br.com.finalcraft.everydatabase.manager.sync.jedis.JedisCacheSyncConfig;
+import br.com.finalcraft.everydatabase.manager.sync.jedis.JedisCacheSyncTransport;
+
+// One Jedis client speaks to both Redis AND Valkey (identical RESP wire protocol).
+CacheSyncTransport transport = JedisCacheSyncTransport.connect(
+        new JedisCacheSyncConfig("localhost", 6379));
+
+CacheSync sync = CacheSync.attach(mySqlStorage)   // any backend, including feedless ones
+        .via(transport)                            // push over pub/sub instead of polling
+        .bind(guilds)
+        .bind(players)
+        .start();
+
+// on shutdown:
+sync.close();        // stops the subscription + clears the publish hooks
+transport.close();   // the transport's lifecycle is yours (close it after the syncs that use it)
+```
+
+`.via(transport)` takes **precedence** over a native feed and over polling. Each bound manager publishes
+a tiny signal on every local write; the other instances invalidate/evict the matching key. The
+**local in-memory cache stays the source of live objects** — the transport only signals *"reload"*, so
+it never touches the identity map (it is *not* a shared L2 cache of values).
+
+```mermaid
+flowchart LR
+    A["Instance A<br/>saveAndCache(guild)"] -->|"repository.save() (MySQL/...)"| DB[(any backend)]
+    A -->|"PUBLISH everydatabase:changes {coll,key,SAVE,origin}"| R[(Redis / Valkey)]
+    R -->|SUBSCRIBE| B["Instance B<br/>CacheSync.via(transport)"]
+    B -->|"SAVE → invalidate(key)"| M["B's CachingManager"]
+```
+
+> ⚠️ **Only manager-mediated writes propagate.** The signal is published from the manager's write path
+> (`saveAndCache` / `deleteAndEvict` / `saveAllAndCache`). A raw `repository().save(...)`, a
+> [[Moving Data Between Backends|Moving-Data-Between-Backends]] transfer, or a migration does **not**
+> publish — write through the manager if you want the invalidation to fan out.
+
+### Configuration
+
+Minimal form needs only host + port; everything else defaults. For production use the builder:
+
+```java
+JedisCacheSyncConfig cfg = JedisCacheSyncConfig.builder("redis.internal", 6380)
+        .ssl(true)
+        .username("cache-sync").password(secret)     // Redis 6+ ACL
+        .connectTimeoutMs(3000).socketTimeoutMs(3000)
+        .channel("myapp:changes")                    // channel isolation, see below
+        .build();
+```
+
+| Setting | Default | Notes |
+|---|---|---|
+| `host` / `port` | — / `6379` | required host; standard port |
+| `password` / `username` | none | password-only AUTH, or ACL user (Redis 6+) |
+| `database` | `0` | SELECTed on connect (pub/sub itself is server-global) |
+| `ssl` | `false` | TLS |
+| `connectTimeoutMs` / `socketTimeoutMs` | `2000` / `2000` | bound a hung handshake |
+| `channel` | `everydatabase:changes` | the pub/sub channel; see below |
+
+**Channel isolation.** Pub/sub channels are **global per server** (not scoped by database index). If two
+unrelated apps (or prod + staging) share one Redis/Valkey and both keep the default channel, A's signals
+reach B. Give each app its own channel with `.channel("myapp:changes")` / `config.withChannel(...)` when
+you share a server.
+
+### Automatic fallback to polling
+
+If the transport drops (server unreachable), `CacheSync` **falls back to version polling** until it
+reconnects, then steps back to push — **on by default**. The fallback cadence is `pollEvery(...)` if set,
+otherwise 30s. Disable with `.transportFallback(false)` to rely purely on the transport + a TTL:
+
+```java
+CacheSync.attach(storage).via(transport)
+        .pollEvery(Duration.ofSeconds(15))   // fallback cadence while the transport is down
+        .transportFallback(true)             // default; .transportFallback(false) to disable
+        .bind(guilds).start();
+```
+
+> 📌 With the fallback enabled, use **one transport per `CacheSync`** (a transport drives a single
+> connectivity listener). Sharing one across several syncs would leave the earlier syncs' fallback
+> inactive — give each its own, or disable the fallback.
+
+### Many backends, one channel (`auto()` + `via()`)
+
+A single transport is backend-agnostic — in `auto()` mode it syncs managers spread across **different
+backends** through one channel, routing by collection:
+
+```java
+CacheSync sync = CacheSync.auto()
+        .via(transport)              // one Redis/Valkey channel for all of them
+        .bind(guildsOnMySql)
+        .bind(walletsOnH2)
+        .bind(profilesOnMongo)
+        .start();
+```
+
+> ⚠️ Because routing is **purely by collection name**, every bound manager must use a **unique
+> collection** — two managers on the same name (even on different backends) is rejected at `start()`.
+
+Valkey and Redis are interchangeable here: the same Jedis client works against both unchanged (Valkey is
+a RESP-compatible fork). CI exercises the transport against **both**.
+
+---
+
+## Observability
+
+The cache and the cache-sync layer expose **always-on, dependency-free** metrics (counting is ~free;
+only reading a snapshot allocates). For the core's event log see
+[[Logging & Diagnostics|Logging-and-Diagnostics]].
+
+### Cache metrics — `manager.stats()`
+
+```java
+CacheStats s = guilds.stats();
+s.hitCount(); s.missCount(); s.hitRate();
+s.loadSuccessCount(); s.loadFailureCount();
+s.invalidationCount(); s.evictionCount(); s.liveSize();
+```
+
+Counts **manager-mediated** reads (`resolve`/`peek`/`getAll`); a `Ref` that has memoized its cell reads
+lock-free and is *not* counted. Never carries entity content. `resetStats()` zeroes the counters.
+
+### Cache-sync state — `cacheSync.mode()` / `cacheSync.stats()`
+
+The single most useful operational signal is **which mechanism you're on right now**:
+
+```java
+cacheSync.mode();                 // FEED | POLL | TRANSPORT_PUSH | TRANSPORT_FALLBACK_POLL | IDLE
+cacheSync.transportConnected();   // is the transport up?
+cacheSync.timeInFallbackMillis(); // total time the transport has spent disconnected
+
+CacheSyncStats st = cacheSync.stats();
+st.signalsReceived(); st.signalsApplied(); st.signalsSkippedOwnOrigin();
+st.signalsUnmapped(); st.parseFailures();
+```
+
+Register a `CacheSyncObserver` to be notified on transitions (e.g. log "transport down → fallback"):
+
+```java
+cacheSync.observe(new CacheSyncObserver() {
+    @Override public void onTransportDisconnected() { log.warn("cache-sync: transport down, polling"); }
+    @Override public void onTransportConnected()    { log.info("cache-sync: transport back, push");   }
+    @Override public void onModeChange(CacheSyncMode mode) { meter.gauge("cachesync.mode", mode); }
+});
+```
+
+The Jedis transport also exposes its own counters: `transport.publishCount()`,
+`transport.publishFailureCount()`, `transport.reconnectCount()`, `transport.connected()`.
+
+> 📌 **Don't instrument "drops".** A dropped signal on a fire-and-forget bus is *unobservable* by the
+> receiver — what's actionable is **publish failures**, **reconnects**, and **time in fallback**, which
+> is exactly what's exposed. A TTL policy is the self-heal for the drops you can't see.
 
 ---
 
@@ -319,8 +506,12 @@ and then:
 - [[One Entity, Many Databases|One-Entity-Many-Databases]] — managers across backends, the `auto()` case.
 - [[MongoDB]] · [[PostgreSQL]] · [[MySQL & MariaDB|MySQL-and-MariaDB]] — per-backend transport details.
 - [[Concurrency & Threading|Concurrency-and-Threading]] — the listener/poller threads.
-- Design rationale: `specs/SPEC_cache_sync.md`; the Redis push add-on brief: `specs/SPEC_cache_sync_redis.md`.
+- The Redis/Valkey pub/sub transport ships as the `everydatabase-manager-jedis` module; see it
+  end-to-end in [`AbstractJedisCacheSyncTest`][jedisabstract] (Valkey + Redis) and
+  [`MultiBackendJedisCacheSyncExampleTest`][jedismulti] (one transport across many backends).
 
 [abstract]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/sync/AbstractCacheSyncTest.java
+[jedisabstract]: https://github.com/EverNife/EveryDatabase/blob/master/manager-jedis/src/test/java/br/com/finalcraft/everydatabase/manager/sync/jedis/AbstractJedisCacheSyncTest.java
+[jedismulti]: https://github.com/EverNife/EveryDatabase/blob/master/manager-jedis/src/test/java/br/com/finalcraft/everydatabase/manager/sync/jedis/MultiBackendJedisCacheSyncExampleTest.java
 [synctest]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/sync/CacheSyncTest.java
 [polltest]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/sync/PollingCacheSyncTest.java
