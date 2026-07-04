@@ -121,8 +121,8 @@ to an existing table auto-`ALTER`s the column in and backfills it from existing 
 drops it — all reconciled the next time the repository is opened.
 
 > 📌 **Note** — the codec **must be a JSON codec** here (`isJsonCodec()`), like all SQL/Mongo/memory
-> backends. A `JacksonYamlCodec` is rejected with `IllegalArgumentException`; only [[Local Files]]
-> accepts YAML. See [[Codecs]].
+> backends. A `JacksonYamlCodec` is rejected with `IllegalArgumentException`; only the file backends
+> ([[Local Files]] and [[Grouped Files]]) accept YAML. See [[Codecs]].
 
 ---
 

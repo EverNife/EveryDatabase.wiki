@@ -1,7 +1,7 @@
 # Project Layout
 
-**What this page covers:** the repository's module map — the three Gradle modules
-(`core` / `libby` / `manager`) and what each produces — plus the package tree inside
+**What this page covers:** the repository's module map — the four Gradle modules
+(`core` / `libby` / `manager` / `manager-jedis`) and what each produces — plus the package tree inside
 `:core` so you can find any feature fast.
 
 ---
@@ -10,15 +10,16 @@
 
 ```
 EveryDatabase/
-├── core/         everydatabase-core       the library + every backend (RECOMMENDED flavor)
-├── libby/        everydatabase-libby      runtime-download coordinator (thin)
-├── manager/      everydatabase-manager    OPTIONAL add-on: typed refs + caching
-├── docker-compose.yml                     MariaDB / PostgreSQL / MongoDB for the integration suites
-└── wiki/                                  this developer wiki
+├── core/           everydatabase-core          the library + every backend (RECOMMENDED flavor)
+├── libby/          everydatabase-libby         runtime-download coordinator (thin)
+├── manager/        everydatabase-manager       OPTIONAL add-on: typed refs + caching
+├── manager-jedis/  everydatabase-manager-jedis OPTIONAL add-on: Jedis (Redis/Valkey) cache-sync transport
+├── docker-compose.yml                          MariaDB / PostgreSQL / MongoDB / Valkey / Redis for the integration suites
+└── wiki/                                        this developer wiki
 ```
 
-All three modules publish under group `br.com.finalcraft.everydatabase`, version **1.0.4**. The Gradle
-paths are `:core`, `:libby`, `:manager` (declared in `settings.gradle`).
+All four modules publish under group `br.com.finalcraft.everydatabase`, version **1.0.6**. The Gradle
+paths are `:core`, `:libby`, `:manager`, `:manager-jedis` (declared in `settings.gradle`).
 
 > 🧭 **Decision** — `core` and `libby` are **two packagings of the same code** (pick exactly one as a
 > consumer — see [[Distribution Flavors]] and [[Installation]]). `manager` is a **separate optional
@@ -49,6 +50,16 @@ front of* `:core`. Depends on `:core` (`compileOnly` — kept out of the publish
 adds **both** `everydatabase-manager` and `everydatabase-core` explicitly); in the dual-target Java-8
 list. Full guide: [[Caching & References|Caching-and-References]].
 
+### `manager-jedis/` — `everydatabase-manager-jedis`
+
+An **optional add-on to the add-on**: a Jedis-based implementation of the manager's
+`CacheSyncTransport` SPI, publishing cache-invalidation signals over a Redis/Valkey pub/sub channel
+(the same client speaks to both). Its sources live in package
+`br.com.finalcraft.everydatabase.manager.sync.jedis` (`JedisCacheSyncConfig`,
+`JedisCacheSyncTransport`). It depends on `:manager` and `:core` (`compileOnly`, kept out of the
+published POM) and brings in `redis.clients:jedis` — so a consumer who wants Redis-backed cache sync
+adds `everydatabase-manager-jedis` on top of core + manager. In the dual-target Java-8 list.
+
 > 📌 **Note** — `:core` must **not** depend on `:manager`. That one-way dependency is why the ref-aware
 > codec lives in the manager module (vended by `RefRegistry.codec(...)`) rather than being baked into
 > core's codecs. See [[Codecs]].
@@ -68,14 +79,16 @@ br/com/finalcraft/everydatabase/
 ├── versioned/        @OptimisticLock, Versioned, OptimisticLockException, OptimisticLockScanner
 ├── tx/               TransactionalStorage, TransactionScope
 ├── schema/           SchemaAwareStorage, Migration, MigrationContext
+├── changefeed/       ChangeFeedStorage, ChangeEvent, ChangeFeedSupport
 ├── log/              StorageLogConfig, StorageLog, topics / levels / sinks
 ├── transfer/         StorageTransfer, TransferReport, ErrorPolicy
 └── modules/          the backend implementations:
     ├── sql/          SqlStorage / SqlConfig / SqlRepository / SqlMigration (MySQL/MariaDB dialect)
-    │   ├── postgresql/   PostgreSqlStorage (dialect overrides)
+    │   ├── postgresql/   PostgreSqlStorage (dialect overrides; ChangeFeedStorage via LISTEN/NOTIFY)
     │   └── h2/           H2SqlStorage (dialect overrides; opts out of versioning)
     ├── mongo/        MongoStorage / MongoConfig / MongoRepository / MongoMigration
     ├── localfile/    LocalFileStorage / LocalFileConfig / LocalFileMigration
+    ├── groupedfile/  GroupedFileStorage / GroupedFileConfig / GroupedFileMigration
     └── memory/       InMemoryStorage / InMemoryConfig
 ```
 
@@ -112,11 +125,14 @@ manager/
 ├── Ref.java                 the typed reference (serializes as its key)
 ├── RefRegistry.java         per-context registry: vends codec(...) / manager(...) / ref(...)
 ├── RefResolver.java         the resolution SPI a CachingManager implements
-├── CachingManager.java      cache-backed façade over one Repository
-├── LruCacheStore.java       the LRU store (package-private)
+├── CachingManager.java      cache-backed façade over one Repository (stats() → observ)
 ├── RefPolicy.java           the @RefPolicy field annotation
-├── cache/                   CacheEntry (cell + stamps), CachePolicy, CacheOptions
-└── jackson/                 RefModule, RefSerializer, RefDeserializer, RefCodecs
+├── BatchSaveReport.java     flushDirty() result
+├── cache/                   CacheEntry (cell + stamps), CachePolicy, CacheOptions, LruCacheStore,
+│                            IDirtyable / @DirtyFlag (write-back)
+├── jackson/                 RefModule, RefSerializer, RefDeserializer, RefCodecs
+├── observ/                  CacheStats, CacheSyncStats, CacheSyncObserver
+└── sync/                    CacheSync, PollingCacheSync, CacheSyncTransport, KeyParsers
 ```
 
 See [[Caching & References|Caching-and-References]] for the runnable guide and the cell/stamp model.
@@ -132,6 +148,8 @@ See [[Caching & References|Caching-and-References]] for the runnable guide and t
 - `:libby` has `LibbySmokeTest`.
 - `:manager` tests run on the embedded backends, with entities under `testdata/` and
   `testdata.multibackend/`.
+- `:manager-jedis` tests exercise the Jedis pub/sub transport against Valkey/Redis (Docker; self-skip
+  when down), reusing `:manager`'s test entities.
 
 Running any of these is covered on [[Running the Tests]].
 

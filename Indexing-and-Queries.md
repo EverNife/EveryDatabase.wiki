@@ -185,6 +185,11 @@ The operators:
 | `Query.in(path, values)` / `(path, varargs)` | `IN` | `path` is one of `values` |
 | `q.and(other)` | — | concatenates conditions, all joined by `AND` |
 
+> ⚠️ **Gotcha — `null` is not a queryable value.** `Query.eq(path, null)` and a `null` element in
+> `Query.in(...)` throw `IllegalArgumentException` at the factory call (equality against `null` has no
+> portable meaning — SQL `= NULL` matches nothing). To leave a range end open, pass `null` to
+> `Query.range` — that's the one place `null` is meaningful.
+
 > ⚠️ **Gotcha — AND only, no native OR.** `Query.and(...)` is the only combinator, and conditions are
 > always intersected. For OR, run two queries and union the results client-side:
 >
@@ -302,7 +307,7 @@ tie-break order applies — so cursor paging is consistent across every backend.
 A `timestamp` index accepts `Instant` or `LocalDateTime` in queries, and the entity field itself may
 be a Java `long` (epoch millis), an `Instant`, or a `LocalDateTime`. **Every backend stores and
 compares the value as epoch-milliseconds** — SQL just uses a native date column type so values stay
-human-readable in DB tools; InMemory and LocalFile keep a `Long` internally.
+human-readable in DB tools; InMemory and the file backends keep a `Long` internally.
 
 ```java
 // Declared with .index(IndexHint.timestamp("createdAt"))
@@ -321,20 +326,20 @@ repo.query(Query.range("createdAt", null, someInstant)).join();   // before some
 ## Undeclared fields are rejected — on every backend
 
 A query (via `findBy` or `query`) against a field that was **not** declared as an index throws
-`IllegalArgumentException` at execution time. This holds on **every** backend, including LocalFile —
-which has no real index and answers declared-field queries with a correct-but-slow full scan, yet
-still validates the declaration first and rejects undeclared fields.
+`IllegalArgumentException` at execution time. This holds on **every** backend, including the file
+backends (LocalFile and GroupedFile) — which have no real index and answer declared-field queries with
+a correct-but-slow full scan, yet still validate the declaration first and reject undeclared fields.
 
 ```java
 // 'mood' was never declared as an index:
 repo.findBy("mood", "happy");   // future completes exceptionally with IllegalArgumentException
 ```
 
-> 🧭 **Decision — why LocalFile rejects fields it *could* scan.** It would be technically possible for
-> LocalFile to brute-force any field. It deliberately doesn't, so that a query which works on LocalFile
-> keeps working unchanged when you swap the backend for SQL or Mongo. Validate-then-scan keeps behavior
-> identical across [[Choosing a Backend|backends]]; you never write a query that silently only works on
-> one of them.
+> 🧭 **Decision — why the file backends reject fields they *could* scan.** It would be technically
+> possible for LocalFile/GroupedFile to brute-force any field. They deliberately don't, so that a query
+> which works on a file backend keeps working unchanged when you swap the backend for SQL or Mongo.
+> Validate-then-scan keeps behavior identical across [[Choosing a Backend|backends]]; you never write a
+> query that silently only works on one of them.
 
 How each backend executes a valid query:
 
@@ -342,8 +347,13 @@ How each backend executes a valid query:
   a real B-tree index; conditions become `WHERE … = ? / BETWEEN / IN` joined by `AND`.
 - **MongoDB** — value mirrored into `_idx_<field>` with `createIndex`; `Filters.and(...)`.
 - **InMemory** — a `Map<value, Set<key>>` per indexed field; intersection of key sets.
-- **LocalFile** — no real index: full scan + tree-walk filter (`O(n)` per call), after validating the
-  field is declared.
+- **LocalFile / GroupedFile** — no real index: full scan + tree-walk filter (`O(n)` per call), after
+  validating the field is declared.
+
+On the map/scan backends (InMemory, LocalFile, GroupedFile) a query value is **coerced to the hint's
+type** before matching (their lookups compare with `equals`), so `Query.eq("score", 100L)` against an
+`INT`-typed field still matches the stored `Integer 100` — the same result JDBC/BSON give natively on
+SQL/Mongo.
 
 ---
 

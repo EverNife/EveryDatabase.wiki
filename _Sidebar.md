@@ -27,6 +27,7 @@
 - [H2](H2)
 - [MongoDB](MongoDB)
 - [Local Files](Local-Files)
+- [Grouped Files](Grouped-Files)
 - [In-Memory](In-Memory)
 - [Benchmarks](Benchmarks)
 

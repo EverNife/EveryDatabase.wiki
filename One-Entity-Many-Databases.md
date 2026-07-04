@@ -29,29 +29,29 @@ recovered on read. (Keys persist by `toString()`, ≤ 255 chars — see [[Entiti
 
 ## A root across six backends, six key types
 
-The test's `PlayerProfile` is keyed by `UUID` and holds five references, each a **different** key
-type bound for a **different** backend (mirroring [`PlayerProfile`][profile] in the test sources):
+The test's `Profile` is keyed by `UUID` and holds five references, each a **different** key
+type bound for a **different** backend (mirroring [`Profile`][profile] in the test sources):
 
 ```java
 import br.com.finalcraft.everydatabase.manager.Ref;
 import lombok.*;
 
 @Data @NoArgsConstructor @AllArgsConstructor
-public class PlayerProfile {
+public class Profile {
     private UUID uuid;                               // root key: UUID  -> MariaDB
 
-    private Ref<String, Clan>           clan;        // String key   -> PostgreSQL
-    private Ref<Long, Wallet>           wallet;      // Long key     -> MongoDB
-    private Ref<Integer, Stats>         stats;       // Integer key  -> H2
-    private Ref<Settings.Key, Settings> settings;    // record key   -> LocalFile
-    private Ref<Session.Id, Session>    session;     // record key   -> InMemory
+    private Ref<String, Clan>        clan;           // String key   -> PostgreSQL
+    private Ref<Long, Wallet>        wallet;         // Long key     -> MongoDB
+    private Ref<Integer, Stats>      stats;          // Integer key  -> H2
+    private Ref<Home.Key, Home>      home;           // record key   -> LocalFile
+    private Ref<Session.Id, Session> session;        // record key   -> InMemory
 }
 ```
 
 The two `record` keys are real composite/wrapper keys from the test data:
 
 ```java
-public record Key(UUID owner, String section) {}    // Settings.Key — composite
+public record Key(UUID owner, String name) {}       // Home.Key    — composite
 public record Id(String token) {}                   // Session.Id  — wrapper
 ```
 
@@ -65,7 +65,7 @@ its own `Storage`, all registered in the same registry. Every descriptor uses
 RefRegistry refRegistry = new RefRegistry();
 
 // each descriptor's codec is refRegistry.codec(...), so refs read back bind to 'refRegistry'
-CachingManager<UUID, PlayerProfile> profiles =
+CachingManager<UUID, Profile>       profiles =
         refRegistry.manager(profileDesc, mariadb,  CachePolicy.always());
 CachingManager<String, Clan>        clans    =
         refRegistry.manager(clanDesc,    postgres, CachePolicy.always());
@@ -73,8 +73,8 @@ CachingManager<Long, Wallet>        wallets  =
         refRegistry.manager(walletDesc,  mongo,    CachePolicy.always());
 CachingManager<Integer, Stats>      stats    =
         refRegistry.manager(statsDesc,   h2,       CachePolicy.always());
-CachingManager<Settings.Key, Settings> settings =
-        refRegistry.manager(settingsDesc, localFile, CachePolicy.always());
+CachingManager<Home.Key, Home>      homes    =
+        refRegistry.manager(homeDesc,    localFile, CachePolicy.always());
 CachingManager<Session.Id, Session> sessions =
         refRegistry.manager(sessionDesc, inMemory, CachePolicy.always());
 ```
@@ -96,24 +96,24 @@ Build the root with **bound** refs (`refRegistry.ref(key, Type.class)`), save it
 reference — every one hits a different database:
 
 ```java
-profiles.saveAndCache(new PlayerProfile(
+profiles.saveAndCache(new Profile(
         profileId,
         refRegistry.ref("KNIGHTS", Clan.class),                 // String  -> PostgreSQL
         refRegistry.ref(100_000_001L, Wallet.class),            // Long    -> MongoDB
         refRegistry.ref(7, Stats.class),                        // Integer -> H2
-        refRegistry.ref(settingsKey, Settings.class),           // record  -> LocalFile
+        refRegistry.ref(homeKey, Home.class),                   // record  -> LocalFile
         refRegistry.ref(sessionId, Session.class)               // record  -> InMemory
 )).join();
 
 // reload the root (force a decode so its refs are recovered + bound), then fan out:
 profiles.evict(profileId);
-PlayerProfile loaded = profiles.resolve(profileId).join().orElseThrow();
+Profile loaded = profiles.resolve(profileId).join().orElseThrow();
 
 String clanName = loaded.getClan().resolve().join().orElseThrow().getName();      // PostgreSQL
 long   balance  = loaded.getWallet().resolve().join().orElseThrow().getBalance(); // MongoDB
 int    kills    = loaded.getStats().resolve().join().orElseThrow().getKills();    // H2
-String lang     = loaded.getSettings().resolve().join().orElseThrow().getLanguage(); // LocalFile
-String server   = loaded.getSession().resolve().join().orElseThrow().getServer();    // InMemory
+String world    = loaded.getHome().resolve().join().orElseThrow().getWorld();     // LocalFile
+String server   = loaded.getSession().resolve().join().orElseThrow().getServer(); // InMemory
 ```
 
 `.join()` is shown for brevity; in real code compose with `thenApply`/`thenCompose` and resolve the
@@ -121,15 +121,15 @@ independent references in parallel — see [[The Async API]].
 
 > 💡 **Tip** — *where* each piece is stored is now a deployment decision, not a code decision. Move
 > wallets from Mongo to Postgres by pointing the `Wallet` manager at a different `Storage`; the
-> `PlayerProfile` entity and every `profile.getWallet()` call site are untouched.
+> `Profile` entity and every `profile.getWallet()` call site are untouched.
 
 ```mermaid
 flowchart TB
-    P["PlayerProfile<br/>(MariaDB)"] --> Rg[refRegistry: RefRegistry]
+    P["Profile<br/>(MariaDB)"] --> Rg[refRegistry: RefRegistry]
     Rg -->|Clan → ClanManager| PG[(PostgreSQL)]
     Rg -->|Wallet → WalletManager| MG[(MongoDB)]
     Rg -->|Stats → StatsManager| H2[(H2)]
-    Rg -->|Settings → SettingsManager| LF[(LocalFile)]
+    Rg -->|Home → HomeManager| LF[(LocalFile)]
     Rg -->|Session → SessionManager| IM[(InMemory)]
 ```
 
@@ -149,32 +149,33 @@ storages, and never interfere. A `Ref` resolves only against the registry it was
 **same key** resolves to **different data** in different registries.
 
 This is straight from `two_subsystems_resolve_the_same_types_through_their_own_registries`. Two roots
-([`SurvivalProfile`][survival] / `LobbyProfile`) share the `Hero` and `Wallet` types:
+([`SurvivalProfile`][survival] / `LobbyProfile`) share the `Player` and `Wallet` types (the shared
+`Player` is referenced as `champion`):
 
 ```java
 @Data @NoArgsConstructor @AllArgsConstructor
 public class SurvivalProfile {
     private UUID uuid;
-    private Ref<UUID, Hero>   hero;     // shared type -> Survival's hero store
-    private Ref<String, Clan> clan;     // Survival-only
-    private Ref<Long, Wallet> wallet;   // shared type -> Survival's wallet store
+    private Ref<UUID, Player> champion;   // shared type -> Survival's player store
+    private Ref<String, Clan> clan;       // Survival-only
+    private Ref<Long, Wallet> wallet;     // shared type -> Survival's wallet store
 }
 ```
 
-Each registry owns its own stores; both register a `Hero` manager and a `Wallet`
+Each registry owns its own stores; both register a `Player` manager and a `Wallet`
 manager — the *same types*:
 
 ```java
-// --- Survival: hero + clan in H2, wallet on disk ---
+// --- Survival: champion + clan in H2, wallet on disk ---
 RefRegistry survival = new RefRegistry();
-survival.manager(heroDesc(survival),   survivalDb,        CachePolicy.always());   // Hero   -> H2
+survival.manager(playerDesc(survival), survivalDb,        CachePolicy.always());   // Player -> H2
 survival.manager(clanDesc(survival),   survivalDb,        CachePolicy.always());
 survival.manager(walletDesc(survival), survivalWallets,   CachePolicy.always());   // Wallet -> LocalFile
 survival.manager(profDesc(survival),   survivalDb,        CachePolicy.always());
 
-// --- Lobby: hero + cosmetics in memory, wallet in a DIFFERENT H2 ---
+// --- Lobby: champion + cosmetics in memory, wallet in a DIFFERENT H2 ---
 RefRegistry lobby = new RefRegistry();
-lobby.manager(heroDesc(lobby),       lobbyMem,       CachePolicy.always());         // Hero   -> InMemory
+lobby.manager(playerDesc(lobby),     lobbyMem,       CachePolicy.always());         // Player -> InMemory
 lobby.manager(cosmeticsDesc(lobby),  lobbyMem,       CachePolicy.always());
 lobby.manager(walletDesc(lobby),     lobbyWalletDb,  CachePolicy.always());         // Wallet -> H2
 lobby.manager(profDesc(lobby),       lobbyWalletDb,  CachePolicy.always());
@@ -185,17 +186,17 @@ read through `survival.codec(...)` binds its refs to `survival`; a `LobbyProfile
 `lobby.codec(...)` binds to `lobby`:
 
 ```java
-UUID heroId = UUID.randomUUID();          // the SAME id in both registries
+UUID championId = UUID.randomUUID();      // the SAME id in both registries
 
-survival.manager(...);  // ... saves a Hero(heroId, "Aragorn the Survivor", level 80)
-lobby.manager(...);     // ... saves a Hero(heroId, "Aragorn in the Lobby",  level 1)
+survival.manager(...);  // ... saves a Player(championId, "Aragorn the Survivor", level 80)
+lobby.manager(...);     // ... saves a Player(championId, "Aragorn in the Lobby",  level 1)
 
-Hero survivalHero = survivalProfile.getHero().resolve().join().orElseThrow();
-Hero lobbyHero    = lobbyProfile.getHero().resolve().join().orElseThrow();
+Player survivalChampion = survivalProfile.getChampion().resolve().join().orElseThrow();
+Player lobbyChampion    = lobbyProfile.getChampion().resolve().join().orElseThrow();
 
-survivalHero.getName();   // "Aragorn the Survivor"  (level 80)  — from Survival's H2
-lobbyHero.getName();      // "Aragorn in the Lobby"  (level 1)   — from Lobby's InMemory
-// assertNotSame(survivalHero, lobbyHero) — two registries, independent instances
+survivalChampion.getName();   // "Aragorn the Survivor"  (level 80)  — from Survival's H2
+lobbyChampion.getName();      // "Aragorn in the Lobby"  (level 1)   — from Lobby's InMemory
+// assertNotSame(survivalChampion, lobbyChampion) — two registries, independent instances
 ```
 
 The same `Wallet` account number likewise resolves to different balances across different backends
@@ -213,11 +214,13 @@ lobby.isRegistered(SurvivalProfile.class);       // false
 > refs and you want them isolated. Never share a registry across modules that don't trust each
 > other's type usage.
 
-This is impossible with a single global `Class → resolver` map: the second `Hero` manager would
+This is impossible with a single global `Class → resolver` map: the second `Player` manager would
 overwrite the first, and you'd discover the collision only at runtime, in production. Dropping the
-global default turns a silent last-writer-wins bug into a thing that *can't happen*.
+global default turns a silent last-writer-wins bug into a thing that *can't happen*. (Within one
+registry, registering a second, different manager for a type instead **throws** — see
+[[Caching Managers]] → Creating one.)
 
-> ⚠️ **Gotcha** — a ref is only as good as its binding. A `PlayerProfile` (or `SurvivalProfile`) must
+> ⚠️ **Gotcha** — a ref is only as good as its binding. A `Profile` (or `SurvivalProfile`) must
 > be read through the *right* registry's codec for its refs to resolve in the right registry. If you
 > hand-build a root to store and later resolve, build its refs with `thatRegistry.ref(...)`, not a bare
 > `Ref.of(key, Type.class, null)` — see [[Typed References (Ref)|Typed-References]] → Binding.
@@ -290,6 +293,6 @@ Everything from the rest of the manager docs holds per type, independently:
 - [[Optimistic Locking]] — which referenced backends enforce versioning.
 - The runnable end-to-end example: [`MultiBackendRefExampleTest`][multi].
 
-[multi]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/MultiBackendRefExampleTest.java
-[profile]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/multibackend/PlayerProfile.java
+[multi]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/refs/MultiBackendRefExampleTest.java
+[profile]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/multibackend/Profile.java
 [survival]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/tworegistries/SurvivalProfile.java

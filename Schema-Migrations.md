@@ -2,9 +2,9 @@
 
 **What this page covers:** evolving a backend's schema with the optional `SchemaAwareStorage`
 capability — `register(...).migrate()`, the forward-only model, the `_schema_migrations` ledger, and
-the three backend base classes (`SqlMigration`, `MongoMigration`, `LocalFileMigration`) plus
-`getNativeClient` for full control. It also explains how migrations relate to the automatic table
-creation SQL does on its own.
+the backend base classes (`SqlMigration`, `MongoMigration`, `LocalFileMigration`, `GroupedFileMigration`,
+`InMemoryMigration`) plus `getNativeClient` for full control. It also explains how migrations relate to
+the automatic table creation SQL does on its own.
 
 ---
 
@@ -109,7 +109,8 @@ Each backend records which versions it has applied in its own reserved location:
 |---|---|
 | MySQL / MariaDB · PostgreSQL · H2 | a `_schema_migrations` **table** |
 | MongoDB | a `_schema_migrations` **collection** |
-| LocalFile | a metadata **file** |
+| LocalFile · GroupedFile | a metadata **file** |
+| InMemory | an ephemeral in-memory list (dies with the instance) |
 
 This is what makes `migrate()` idempotent and safe to call on every startup: it consults the ledger,
 applies only the pending entries, and records each success. Query the state without applying anything:
@@ -126,11 +127,13 @@ List<Migration> todo = schema.pending().join();     // empty == up to date
 
 ---
 
-## Writing a migration: the three base classes
+## Writing a migration: the backend base classes
 
 Implement the right base class for your backend; each unwraps the native client for you. For full
 control (multi-statement SQL, mixed operations, your own Mongo session), implement
-`Migration.execute(MigrationContext)` directly and pull the native client yourself.
+`Migration.execute(MigrationContext)` directly and pull the native client yourself. Besides the three
+shown below, the file/memory backends provide `GroupedFileMigration` and `InMemoryMigration` — both,
+like `LocalFileMigration`, hand you the `Storage` itself via `executeOnStorage(...)`.
 
 ### SQL — extend `SqlMigration`, implement `upScript()`
 
@@ -178,8 +181,8 @@ public final class V002_AddNameIndex extends MongoMigration {
 ```
 
 `MongoMigration` exposes the document field names the repository uses, so you can reach into stored
-blobs without the package-private class: `COL_KEY` (`"storage_key"`, the serialized key) and
-`COL_DATA` (`"storage_data"`, the JSON entity blob).
+blobs without the package-private class: `COL_KEY` (`"_id"` — Mongo stores the serialized entity key as
+the document `_id`) and `COL_DATA` (`"storage_data"`, the JSON entity blob).
 
 > ⚠️ **Gotcha** — `executeOnDatabase` runs **outside** a client session, and the runner does *not*
 > wrap migrations in a transaction. Multi-document transactions need a [replica set][mongo] anyway. If
@@ -245,8 +248,11 @@ data fixes.
 > express. The two run independently — `migrate()` doesn't replace auto-create, and auto-create doesn't
 > record anything in `_schema_migrations`.
 
-> 📌 **Note** — `In-Memory` does **not** implement `SchemaAwareStorage` (there's no schema to
-> migrate). SQL (all dialects), Mongo, and LocalFile do. See [[Choosing a Backend]].
+> 📌 **Note** — every persistent backend implements `SchemaAwareStorage`: SQL (all dialects), Mongo,
+> LocalFile, and GroupedFile. **In-Memory** implements it too, but its ledger is ephemeral — it dies
+> with the instance, so a fresh instance re-applies every migration (correct, since data and ledger
+> reset together; the point on InMemory is data-seeding/transform migrations, DDL being meaningless).
+> See [[Choosing a Backend]].
 
 ---
 

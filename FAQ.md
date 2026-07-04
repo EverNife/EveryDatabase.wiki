@@ -20,7 +20,7 @@ sharp edges, see [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].
 paired one with `JacksonYamlCodec`, which is YAML.
 
 **Fix.** Use `new JacksonJsonCodec<>(Type.class)` (or `JacksonJsonCodec.pretty(Type.class)`). YAML is
-accepted **only** by LocalFile. → [[Codecs]]
+accepted **only** by the file backends (LocalFile and GroupedFile). → [[Codecs]]
 
 ---
 
@@ -59,8 +59,8 @@ is rejected up front, never silently truncated. → [[Entities, Keys & Collectio
 
 **Fix.** This is the system working — reload the current entity, re-apply your change, and save again.
 With the manager, `saveAndCache(...)` auto-evicts the stale cache entry on conflict so the next read
-reloads. If you *never* expect to see it, check the backend: H2, LocalFile, and InMemory don't enforce
-versioning. → [[Optimistic Locking]]
+reloads. If you *never* expect to see it, check the backend: H2, LocalFile, GroupedFile, and InMemory
+don't enforce versioning. → [[Optimistic Locking]]
 
 ---
 

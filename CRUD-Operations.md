@@ -164,7 +164,7 @@ Same upsert semantics, but backends optimize the batch instead of issuing N roun
 
 - **SQL** (MySQL/MariaDB/PostgreSQL/H2) — a single JDBC batch with a cached upsert-SQL string.
 - **MongoDB** — a `bulkWrite` of `ReplaceOneModel`s, chunked at 1000 (non-versioned path).
-- **LocalFile / InMemory** — entity-by-entity, but still through one call.
+- **LocalFile / GroupedFile / InMemory** — entity-by-entity, but still through one call.
 
 ```java
 List<TestPlayer> roster = List.of(

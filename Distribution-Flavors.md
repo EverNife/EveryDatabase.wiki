@@ -21,10 +21,10 @@ repositories {
 
 dependencies {
     // RECOMMENDED — full deps as normal POM dependencies; override any version yourself:
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
 
     // OR runtime download — tiny jar, the same set is fetched at runtime via Libby:
-    //implementation 'br.com.finalcraft.everydatabase:everydatabase-libby:1.0.4'
+    //implementation 'br.com.finalcraft.everydatabase:everydatabase-libby:1.0.6'
 }
 ```
 
@@ -59,7 +59,7 @@ downgrade. In Maven, your nearest declaration always wins.
 
 ```groovy
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
 
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.2'   // upgrade Jackson
     runtimeOnly    'com.mysql:mysql-connector-j:8.4.0!!'                  // force-downgrade the MySQL driver
@@ -70,7 +70,7 @@ dependencies {
 
 ```groovy
 // Only target SQL? Drop the Mongo driver entirely:
-implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.4') {
+implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.6') {
     exclude group: 'org.mongodb'
 }
 ```
@@ -173,4 +173,4 @@ get the MySQL/MariaDB driver, and the GPL terms never attach to EveryDatabase it
 - [[Choosing a Backend]] — which engine, not which packaging.
 - [[Logging & Diagnostics|Logging-and-Diagnostics]] — why `slf4j-api` is optional and how the SLF4J auto-detect works.
 - [[Design & Internals|Design-and-Internals]] — the design rationale behind the flavors.
-- [[Project Layout]] — the module map (`core` / `libby` / `manager`).
+- [[Project Layout]] — the module map (`core` / `libby` / `manager` / `manager-jedis`).

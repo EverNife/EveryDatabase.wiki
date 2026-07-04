@@ -12,17 +12,17 @@ rather than restating them.
 
 ---
 
-## The default set (version `1.0.4`)
+## The default set (version `1.0.6`)
 
 | Dependency | Default version | POM scope | Min Java |
 |---|---|---|:---:|
-| `com.fasterxml.jackson.core:jackson-databind` | `2.15.4` | api (compile) | 8 |
-| `com.fasterxml.jackson.dataformat:jackson-dataformat-yaml` | `2.15.4` | implementation | 8 |
-| `org.mongodb:mongodb-driver-sync` | `4.11.2` | api (compile) | 8 |
+| `com.fasterxml.jackson.core:jackson-databind` | `2.22.0` | api (compile) | 8 |
+| `com.fasterxml.jackson.dataformat:jackson-dataformat-yaml` | `2.22.0` | implementation | 8 |
+| `org.mongodb:mongodb-driver-sync` | `5.8.0` | api (compile) | 8 |
 | `com.zaxxer:HikariCP` | `4.0.3` | implementation | 8 |
 | `com.h2database:h2` | `1.4.200` | runtimeOnly | 8 |
-| `com.mysql:mysql-connector-j` | `9.4.0` | runtimeOnly | 8 |
-| `org.postgresql:postgresql` | `42.7.7` | runtimeOnly | 8 |
+| `com.mysql:mysql-connector-j` | `9.7.0` | runtimeOnly | 8 |
+| `org.postgresql:postgresql` | `42.7.12` | runtimeOnly | 8 |
 | `org.slf4j:slf4j-api` | `1.7.36` | compileOnly *(optional)* | 8 |
 
 The EveryDatabase classes themselves are compiled with `--release 8`, so the whole stack runs on a
@@ -45,7 +45,7 @@ the majors after them are Java 11 bytecode:
 - **H2 `1.4.200`** — `2.x` is compiled for Java 11.
 
 Pinning them is what lets *every* backend run on a Java 8 runtime. On Java 11+ you can move to the newer
-majors (recipes below). Everything else (Jackson 2.15.4, the Mongo driver, both JDBC drivers) is already
+majors (recipes below). Everything else (Jackson 2.22.0, the Mongo driver, both JDBC drivers) is already
 Java-8-clean at the listed version.
 
 > ⚠️ **Gotcha — H2 1.x ↔ 2.x are not interchangeable on disk.** The two majors use **incompatible
@@ -60,12 +60,12 @@ Java-8-clean at the listed version.
 Declare your own version; Gradle picks the highest by default, and your nearest declaration wins in
 Maven. Append `!!` (Gradle) to force a downgrade.
 
-### Upgrade Jackson
+### Override Jackson
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
-implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.2'   // also pull yaml to match
-implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.17.2'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
+implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.1'   // also pull yaml to match
+implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.1'
 ```
 
 ### HikariCP 5.x and H2 2.x on Java 11+
@@ -97,7 +97,7 @@ runtimeOnly 'com.mysql:mysql-connector-j:8.4.0!!'   // '!!' forces this exact ve
 Only target SQL? Exclude the Mongo driver entirely:
 
 ```groovy
-implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.4') {
+implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.6') {
     exclude group: 'org.mongodb'
 }
 ```
@@ -134,9 +134,10 @@ The `everydatabase-libby` flavor additionally needs `https://repo.alessiodp.com/
 This is about *building the library*, not consuming it — consumers only need a Java 8+ runtime.
 
 - **Launch Gradle with JDK 25.** The wrapper is Gradle `9.5.1`, which runs on a JDK 25 launcher
-  directly. Test code compiles and runs on the Java 25 toolchain.
-- **Production code targets Java 8.** `compileJava` is pinned to a Java 17 compiler with
-  `options.release = 8`; the Jabel annotation processor lets Java 17 *syntax* emit Java 8 *bytecode*.
+  directly. One toolchain compiles and runs everything — production *and* tests.
+- **Production code targets Java 8.** `compileJava` uses `sourceCompatibility = 25` with
+  `options.release = 8`; the FinalCraft Jabel fork rides JDK 25's javac so modern *syntax* emits Java 8
+  *bytecode* — no separate JDK 17 compiler.
 
 See [[Building from Source]].
 

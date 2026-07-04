@@ -55,8 +55,8 @@ its `Guild` lives or how it's cached — only that its reference was read throug
 
 ```groovy
 // the manager add-on does NOT pull core in transitively — declare both:
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.4'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
 ```
 
 Full coordinates and the Maven snippet are on [[Installation]].
@@ -226,7 +226,7 @@ List<Guild> loaded  = guilds.getAll(guildIds).join();   // partial cache hits + 
 And to mirror a small, hot collection into memory at startup:
 
 ```java
-new GuildManager(storage).preloadAll().join();   // installs every guild (where absent)
+new GuildManager(storage, refRegistry).preloadAll().join();   // installs every guild (where absent)
 ```
 
 > 📌 **Note** — with a bounded `maxSize`, `preloadAll()` of a collection larger than the bound is
@@ -312,13 +312,13 @@ reference under its **own key type**, and the root neither knows nor cares:
 
 ```java
 @Data @NoArgsConstructor @AllArgsConstructor
-public class PlayerProfile {
+public class Profile {
     private UUID uuid;
-    private Ref<String, Clan>           clan;      // String key  -> PostgreSQL
-    private Ref<Long, Wallet>           wallet;    // Long key    -> MongoDB
-    private Ref<Integer, Stats>         stats;     // Integer key -> H2
-    private Ref<Settings.Key, Settings> settings;  // record key  -> LocalFile
-    private Ref<Session.Id, Session>    session;   // record key  -> InMemory
+    private Ref<String, Clan>        clan;      // String key  -> PostgreSQL
+    private Ref<Long, Wallet>        wallet;    // Long key    -> MongoDB
+    private Ref<Integer, Stats>      stats;     // Integer key -> H2
+    private Ref<Home.Key, Home>      home;      // record key  -> LocalFile
+    private Ref<Session.Id, Session> session;   // record key  -> InMemory
 }
 ```
 
@@ -336,27 +336,28 @@ A `Ref` resolves only against the registry it was bound to (by the codec that re
 key resolves to different data in different registries:
 
 ```java
-// Two registries, each its own registry + its own stores. Both register a Hero manager — same type!
+// Two registries, each its own registry + its own stores. Both register a Player manager — same type!
 RefRegistry survival = new RefRegistry();
 RefRegistry lobby    = new RefRegistry();
-survival.manager(heroDesc(survival), survivalStore, CachePolicy.always());   // Hero -> survivalStore
-lobby.manager(heroDesc(lobby),       lobbyStore,    CachePolicy.always());    // Hero -> lobbyStore
+survival.manager(playerDesc(survival), survivalStore, CachePolicy.always());   // Player -> survivalStore
+lobby.manager(playerDesc(lobby),       lobbyStore,    CachePolicy.always());    // Player -> lobbyStore
 
-// A SurvivalProfile read via survival.codec(...) binds its hero ref to 'survival';
-// a LobbyProfile read via lobby.codec(...) binds its hero ref to 'lobby'.
-survivalProfile.getHero().resolve();   // -> survivalStore's Hero
-lobbyProfile.getHero().resolve();      // -> lobbyStore's Hero (same id, different entity)
+// A SurvivalProfile read via survival.codec(...) binds its champion ref to 'survival';
+// a LobbyProfile read via lobby.codec(...) binds its champion ref to 'lobby'.
+survivalProfile.getChampion().resolve();   // -> survivalStore's Player
+lobbyProfile.getChampion().resolve();      // -> lobbyStore's Player (same id, different entity)
 ```
 
-This is impossible with a single global `Class → resolver` map: the second `Hero` manager would
+This is impossible with a single global `Class → resolver` map: the second `Player` manager would
 overwrite the first, and you'd only discover it at runtime in production. Dropping the global default
-turns that silent collision into a thing that *can't happen*.
+turns that silent collision into a thing that *can't happen* — and within one registry a second,
+different manager for a type is rejected with a throw, never silently overwritten.
 
 > 🧭 **Decision** — **one registry** for a single-plugin app (make it at startup, pass it to your
 > codecs and managers). **One registry per subsystem** when independent modules each own their refs.
 > Never share a registry across modules that don't trust each other's type usage.
 
-A full two-subsystem example (`SurvivalProfile`/`LobbyProfile` sharing the `Hero` and `Wallet` types
+A full two-subsystem example (`SurvivalProfile`/`LobbyProfile` sharing the `Player` and `Wallet` types
 across separate registries and backends) lives in [`MultiBackendRefExampleTest`][multi]
 (`two_subsystems_resolve_the_same_types_through_their_own_registries`).
 
@@ -410,4 +411,4 @@ cache is opt-in; freshness is a knob you own.
 [td]: https://github.com/EverNife/EveryDatabase/tree/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata
 [guild]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/testdata/Guild.java
 [nested]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/NestedRefTest.java
-[multi]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/MultiBackendRefExampleTest.java
+[multi]: https://github.com/EverNife/EveryDatabase/blob/master/manager/src/test/java/br/com/finalcraft/everydatabase/manager/refs/MultiBackendRefExampleTest.java

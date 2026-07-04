@@ -1,8 +1,8 @@
 # Building from Source
 
 **What this page covers:** how to compile and locally publish EveryDatabase — the single-JDK build
-(JDK 25 launcher), the Jabel dual-target that turns Java 17 *source* into Java 8 *bytecode*, the
-`gradlew` tasks you'll actually use, and `publishToMavenLocal`.
+(one JDK 25 toolchain), the Jabel dual-target that turns modern Java *source* into Java 8 *bytecode*,
+the `gradlew` tasks you'll actually use, and `publishToMavenLocal`.
 
 ---
 
@@ -19,7 +19,7 @@ export JAVA_HOME=/path/to/jdk-25            # PowerShell: $env:JAVA_HOME = "C:\p
 ```
 
 That's it: a single JDK 25 builds, tests, and runs everything. The published jars still target
-**Java 8** — the build arranges that for you (see [Jabel](#how-java-17-syntax-becomes-java-8-bytecode)
+**Java 8** — the build arranges that for you (see [Jabel](#how-modern-java-syntax-becomes-java-8-bytecode)
 below). No second JDK to configure by hand.
 
 > 📌 **Note** — the wrapper pins **Gradle 9.5.1**, which launches on a JDK 25 launcher directly.
@@ -31,62 +31,59 @@ below). No second JDK to configure by hand.
 
 | Need | Why |
 |---|---|
-| **JDK 25** | The only JDK you set up by hand. It launches Gradle, compiles & runs all *test* code, and drives the toolchain. |
-| **JDK 17** (auto-detected) | Compiles the *production* sources (Jabel rides javac internals frozen at 17). Gradle auto-detects an installed JDK 17 in the usual spots (e.g. `~/.jdks`) — no manual wiring, but it must already be installed (no toolchain auto-download is configured). |
+| **JDK 25** | The only JDK you need. It launches Gradle, compiles & runs *all* code — production and tests — through one toolchain. |
 | **Docker** (optional) | Only for the SQL/Mongo integration suites against real servers. Without it, build with `-PnoDocker`. See [[Running the Tests]]. |
 
-> 💡 **Tip** — point `JAVA_HOME` at JDK 25 and you're done. If Gradle can't locate a JDK 17 for the
-> production compile, install one (e.g. Temurin 17) so toolchain auto-detection can find it; you never
-> reference it directly on the command line.
+> 💡 **Tip** — point `JAVA_HOME` at JDK 25 and you're done. There is no second JDK to install: the
+> FinalCraft Jabel fork rides JDK 25's javac, so production and test code both compile on the single
+> toolchain.
 
 ---
 
-## How Java 17 syntax becomes Java 8 bytecode
+## How modern Java syntax becomes Java 8 bytecode
 
 EveryDatabase is **authored in modern Java but ships Java 8 bytecode**. The whole arrangement lives
-centrally in the root `build.gradle` and applies to `:core`, `:libby`, and `:manager`:
+centrally in the root `build.gradle` and applies to `:core`, `:libby`, `:manager`, and `:manager-jedis`:
 
 - The project-wide **toolchain is Java 25** (`languageVersion = JavaLanguageVersion.of(25)`) — it
-  compiles and runs every *test*, with the full modern API.
-- For those three modules, **`compileJava` is overridden**: it runs on a **JDK 17 compiler** with
-  `options.release = 8`, and the [Jabel](https://github.com/bsideup/jabel) annotation processor lifts
-  javac's source-level check so Java 17 *syntax* (switch expressions, `var`, text blocks, `instanceof`
-  patterns, records-as-syntax, …) emits **Java 8 bytecode**.
+  compiles and runs everything, production *and* tests, with the full modern API available to tests.
+- For those four modules, **`compileJava` is overridden**: `sourceCompatibility = 25` keeps modern
+  *syntax* available while `options.release = 8` holds the Java 8 *bytecode/API* floor, and the
+  [Jabel](https://github.com/bsideup/jabel) annotation processor lifts javac's source-level check so
+  modern *syntax* (switch expressions, `var`, text blocks, `instanceof` patterns, records-as-syntax, …)
+  emits **Java 8 bytecode**.
 
 ```groovy
 // root build.gradle — the production-compile override (abridged)
-configure([project(':core'), project(':libby'), project(':manager')]) {
+configure([project(':core'), project(':libby'), project(':manager'), project(':manager-jedis')]) {
     dependencies {
         annotationProcessor libs.jabel
         compileOnly         libs.jabel
     }
     compileJava {
-        sourceCompatibility = 17        // Java 17 *syntax* (IDE hint; Jabel lifts the check)
+        sourceCompatibility = 25        // modern *syntax* (IDE hint; Jabel lifts the check)
         options.release = 8             // Java 8 *bytecode* and *API* floor
-        javaCompiler = javaToolchains.compilerFor {
-            languageVersion = JavaLanguageVersion.of(17)
-        }
     }
 }
 ```
 
 Two consequences worth internalizing before you touch production code:
 
-> ⚠️ **Gotcha** — production code may use Java 17 **syntax**, but must stay Java-8-runtime-safe: **no
+> ⚠️ **Gotcha** — production code may use modern **syntax**, but must stay Java-8-runtime-safe: **no
 > Java 9+ library APIs.** `options.release = 8` enforces this at compile time. (This is why, e.g.,
 > `StorageExecutors` *reflects* `newVirtualThreadPerTaskExecutor` instead of calling it directly —
 > the API doesn't exist on a Java 8 floor.) Test code is unrestricted up to Java 25.
 
-> ⚠️ **Gotcha** — the production compiler is pinned to **JDK 17 specifically**, not the toolchain's 25.
-> Jabel rides javac internals that changed after JDK 17, so production compilation can't follow the
-> toolchain upward. Don't "simplify" the build by deleting the `compileJava` override — it would break
-> the Java 8 target.
+> ⚠️ **Gotcha** — there is **no second JDK**. The FinalCraft Jabel fork rides JDK 25's javac (unlike the
+> upstream Jabel, which only worked up to JDK 17), so production and tests compile on the single Java 25
+> toolchain — Gradle does **not** auto-detect a JDK 17. Don't "simplify" the build by deleting the
+> `compileJava` override — it's what keeps the Java 8 target.
 
 ---
 
 ## The tasks you'll actually run
 
-The Gradle module paths are `:core`, `:libby`, `:manager`.
+The Gradle module paths are `:core`, `:libby`, `:manager`, `:manager-jedis`.
 
 ```bash
 ./gradlew :core:build                  # compile + run all :core tests
@@ -123,12 +120,12 @@ To consume your local build from another project on the same machine, publish to
 ```
 
 Each module sets its own `everydatabase-*` artifactId under group `br.com.finalcraft.everydatabase`,
-version **1.0.4**. Then point the consumer at `mavenLocal()`:
+version **1.0.6**. Then point the consumer at `mavenLocal()`:
 
 ```groovy
 repositories { mavenLocal() }
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.4'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
 }
 ```
 
@@ -154,4 +151,4 @@ A Gradle-9 quirk is already handled in the build. If you edit the build scripts,
 - [[Project Layout]] — the module map and the core package tree.
 - [[Distribution Flavors]] — what `:core` / `:libby` each produce.
 - [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — the Java floors and pinned dependency lines.
-- [[Editing this Wiki]] — the submodule edit/commit/push flow for these docs.
+- [[Editing this Wiki]] — the edit/commit/push flow for these docs.

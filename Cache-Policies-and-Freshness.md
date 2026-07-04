@@ -8,7 +8,7 @@ freshness override) and the memory note that strong references make `purgeExpire
 deepens the [[Caching & References|Caching-and-References]] overview.
 
 > 📌 **Note** — these types live in the optional `everydatabase-manager` add-on, under
-> `…manager.cache`. They configure a [[Caching Managers|Caching Manager]].
+> `…manager.cache`. They configure a [[Caching Manager|Caching-Managers]].
 
 ---
 

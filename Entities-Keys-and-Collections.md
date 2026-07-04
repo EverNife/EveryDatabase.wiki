@@ -157,11 +157,12 @@ How the serialized payload lands at rest depends on the backend:
 | PostgreSQL | native **JSON** column |
 | MongoDB | native **BSON** sub-document |
 | H2 | **TEXT** column (JSON text) |
-| LocalFile | one file per entity (JSON or YAML bytes) |
+| LocalFile | one file per entity (JSON or YAML) |
+| GroupedFile | key-major aggregate files (JSON or YAML) |
 | InMemory | parsed JSON, in a map |
 
 The codec choice and a backend's storage format are linked: most backends require a **JSON** codec;
-only LocalFile accepts YAML. That seam is its own page — see [[Codecs]].
+only the file backends (LocalFile and GroupedFile) accept YAML. That seam is its own page — see [[Codecs]].
 
 > 📌 **Note** — the entity's *indexed* fields are a separate concern: declare them with `@Indexed`
 > or `IndexHint` on the descriptor and the backend materialises queryable index columns/fields

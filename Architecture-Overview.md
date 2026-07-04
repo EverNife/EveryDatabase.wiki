@@ -97,7 +97,7 @@ if (storage instanceof SchemaAwareStorage schema) {
 | Capability | Adds | Supported by | Not by |
 |---|---|---|---|
 | **`TransactionalStorage`** | `inTransaction(scope → future)`; scope repositories share one connection, commit on success, roll back on exception or `scope.rollback()`. | SQL (incl. H2), Mongo (replica set required), InMemory (no isolation) | LocalFile |
-| **`SchemaAwareStorage`** | `register(migrations…).migrate()`; forward-only, versions tracked in a reserved `_schema_migrations` table/collection/file. | SQL, Mongo, LocalFile | InMemory |
+| **`SchemaAwareStorage`** | `register(migrations…).migrate()`; forward-only, versions tracked in a reserved `_schema_migrations` table/collection/file. | SQL, Mongo, LocalFile, GroupedFile, InMemory (ephemeral ledger) | — |
 | **`ChangeFeedStorage`** | `subscribe(listener)` + `originId()`; a backend-native push feed so other instances can invalidate their caches. Wired via the manager's `CacheSync`. | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory (local writes) | MySQL/MariaDB, H2, LocalFile *(use polling)* |
 
 Typed builders (`createSQL`, `createPostgreSQL`, etc.) return the **concrete type**, so when the
@@ -110,7 +110,7 @@ backend is known at compile time you can call `inTransaction` directly without a
 
 ## What lives where
 
-- **Core** (`everydatabase-core`) — the contract types, six backends, codecs, indexing,
+- **Core** (`everydatabase-core`) — the contract types, seven backends, codecs, indexing,
   transactions, migrations, transfer, and logging. The recommended flavor.
 - **Manager add-on** (`everydatabase-manager`) — typed references (`Ref`) and per-type caching
   managers, sitting in front of `:core`. See [[Caching & References|Caching-and-References]].

@@ -1,8 +1,8 @@
 # Editing this Wiki
 
-**What this page covers:** how to edit, commit, and push these wiki pages — the wiki is a **git
-submodule** of the main repo, with its own remote — plus where the page conventions live so your edits
-stay consistent.
+**What this page covers:** how to edit, commit, and push these wiki pages — the wiki is a **separate
+git clone** living inside the main checkout (gitignored by the main repo), with its own remote — plus
+where the page conventions live so your edits stay consistent.
 
 ---
 
@@ -10,7 +10,7 @@ stay consistent.
 
 ```bash
 # From inside the main EveryDatabase checkout:
-cd wiki                                     # enter the submodule (its own git repo)
+cd wiki                                     # enter the wiki clone (its own git repo)
 
 # ...edit / add Markdown pages...
 
@@ -19,8 +19,8 @@ git commit -m "Wiki: clarify the Jabel dual-target"
 git push                                    # pushes to the wiki remote, not the main repo
 ```
 
-That push goes to the **wiki repository**, not to the main project. The two are linked but versioned
-separately — see below.
+That push goes to the **wiki repository**, not to the main project. The two are separate repos and are
+versioned independently — see below.
 
 > 📌 **Note** — page conventions (page shape, the four callout markers, code rules, English-only) are
 > summarised below — follow them. [[Caching & References|Caching-and-References]] is the gold-standard example page to imitate for
@@ -28,27 +28,21 @@ separately — see below.
 
 ---
 
-## Why it's a submodule
+## Why it's a separate clone
 
-The wiki is the GitHub wiki at `https://github.com/EverNife/EveryDatabase.wiki.git`, vendored into the
-main repo as the `wiki/` submodule. From `.gitmodules`:
+The wiki is the GitHub wiki at `https://github.com/EverNife/EveryDatabase.wiki.git`, checked out as a
+**standalone git repository** in the `wiki/` directory inside the main checkout. It is **not** a git
+submodule (there is no `.gitmodules`): the main repo simply **ignores** the directory — `/wiki/` is in
+the main repo's `.gitignore`. Consequences:
 
-```ini
-[submodule "wiki"]
-	path = wiki
-	url = https://github.com/EverNife/EveryDatabase.wiki.git
-```
-
-A submodule is **its own independent git repository** living inside the parent. Consequences:
-
-- `wiki/` has its own history, its own `HEAD`, its own remote (the wiki repo).
-- The **main repo** doesn't track the wiki's files — it tracks a single **pointer**: the exact wiki
-  commit it's pinned to. That's why `git status` in the main repo shows `wiki` as a one-line change
-  when the submodule moves, not a diff of the Markdown.
+- `wiki/` has its own `.git`, its own history, its own `HEAD`, its own remote (the wiki repo).
+- The **main repo** doesn't track the wiki at all — no files, and no pinned commit pointer. `git status`
+  in the main repo never mentions `wiki/`; the two repos know nothing about each other.
+- You clone the wiki separately (see below) into `wiki/`, and commit/push it entirely on its own.
 
 ```mermaid
 flowchart LR
-    M["EveryDatabase (main repo)"] -->|"pins commit"| W["wiki submodule<br/>(EveryDatabase.wiki.git)"]
+    M["EveryDatabase (main repo)"] -.->|"ignores /wiki/"| W["wiki clone<br/>(EveryDatabase.wiki.git)"]
     W -->|"git push from inside wiki/"| GH["GitHub wiki remote"]
 ```
 
@@ -56,20 +50,20 @@ flowchart LR
 
 ## First-time setup
 
-A fresh clone of the main repo leaves the submodule empty until you initialize it:
+A fresh clone of the main repo has **no** `wiki/` directory (it's gitignored, not tracked). Clone the
+wiki repository into it yourself:
 
 ```bash
 git clone https://github.com/EverNife/EveryDatabase.git
 cd EveryDatabase
-git submodule update --init wiki            # populate wiki/ at the pinned commit
+git clone https://github.com/EverNife/EveryDatabase.wiki.git wiki    # separate clone into wiki/
 ```
 
-Already cloned? `git submodule update --init` does the same retroactively.
+Because `/wiki/` is in the main repo's `.gitignore`, the nested clone never shows up in the main repo's
+`git status` — the two repos stay completely independent.
 
-> ⚠️ **Gotcha** — a freshly populated submodule is often in **detached HEAD** (checked out at the
-> pinned commit, not on a branch). Before committing wiki changes, put yourself on the wiki's default
-> branch so the push has somewhere to go: `cd wiki && git checkout master` (the GitHub wiki's branch).
-> Otherwise your commit lands on a detached HEAD and `git push` has no upstream.
+> ⚠️ **Gotcha** — the GitHub wiki's default branch is **`master`**. If a `git push` complains there's no
+> upstream, make sure you're on it: `cd wiki && git checkout master`.
 
 ---
 
@@ -102,22 +96,15 @@ When you add a new page, two things must travel with it:
 
 ---
 
-## Recording the new wiki state in the main repo (optional)
+## The main repo is not involved
 
-Pushing inside `wiki/` publishes your pages immediately — that alone is enough to update the live
-GitHub wiki. If you also want the **main repo** to pin the new wiki commit (so a clone of the project
-checks out *these* pages), commit the moved submodule pointer in the parent:
+Pushing inside `wiki/` publishes your pages immediately — that alone updates the live GitHub wiki.
+There is **nothing to do in the main repo**: it ignores `wiki/` entirely, so there's no submodule
+pointer to bump and no parent commit to make.
 
-```bash
-cd ..                                       # back to the main repo root
-git add wiki                                # stage the new submodule commit pointer
-git commit -m "Bump wiki submodule"
-```
-
-> 📌 **Note** — these are **two separate commits in two separate repos**: one inside `wiki/` (your
-> actual page edits, pushed to the wiki remote) and, optionally, one in the main repo (just the pointer
-> bump). Forgetting the inner push is the classic mistake — the pointer would reference a commit that
-> only exists on your machine.
+> 📌 **Note** — everything lives in the wiki clone. Because `/wiki/` is gitignored, a stray `git add -A`
+> in the main repo won't pick up your Markdown, and the main repo's `git status` stays clean. The one
+> thing that publishes your changes is the `git push` from *inside* `wiki/`.
 
 ---
 
@@ -135,7 +122,7 @@ The conventions in brief:
 - **Callouts** (exact markers): `> 💡 **Tip** — …`, `> 📌 **Note** — …`, `> ⚠️ **Gotcha** — …`,
   `> 🧭 **Decision** — …`.
 - **Versions live in exactly one page** — [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]]. Pin artifact
-  coordinates to **1.0.4**, but never restate a dependency version elsewhere; link there instead.
+  coordinates to **1.0.6**, but never restate a dependency version elsewhere; link there instead.
 - **English only**, matching the codebase convention.
 
 ---

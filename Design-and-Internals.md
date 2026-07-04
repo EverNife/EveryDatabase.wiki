@@ -22,7 +22,7 @@ the extensive Javadoc — and the highlights are summarised here.
 | **Refs & managers** (`manager/`, `manager/README.md`) | Implemented | The `everydatabase-manager` add-on: why refs and caching are a separate façade module, the three decoupled concerns (serialization / type recovery / resolution), the cell + monotonic-stamp + tombstone model, and the **per-context `RefRegistry`** (no global registry). |
 | **Distribution modules** (`core/build.gradle`, `libby/build.gradle`) | Binding | The two distribution flavors (`core` / `libby`): the dependency-scope decisions, the **GPL MySQL-driver handling** (POM metadata in `core`, runtime download in `libby` — never bundled), the `slf4j` `compileOnly` decision, and why `libby`'s POM excludes core's transitive set. |
 | **Storage logging** (`log/` package) | Binding | The logging subsystem: the silent-by-default policy with an **unsuppressible ERROR floor**, the topic/level model, the privacy defaults (counts/durations, never content), the sink-resolution order, and the implementation checklist of which ops emit. |
-| **Cache sync** (`changefeed`, `manager.sync`, `specs/SPEC_cache_sync.md`) | Implemented | Cross-process cache invalidation: why a **capability** (`ChangeFeedStorage`) not a flag, the push (Mongo Change Streams / Postgres `LISTEN/NOTIFY`) vs pull (`PollingCacheSync` over `Repository.versions`) split per backend, why a late/duplicate/dropped event is **safe by construction** (the cell stamp guard), and why the consumer lives in `:manager` (where the cache is) while the capability lives in `:core`. |
+| **Cache sync** (`changefeed`, `manager.sync`) | Implemented | Cross-process cache invalidation: why a **capability** (`ChangeFeedStorage`) not a flag, the push (Mongo Change Streams / Postgres `LISTEN/NOTIFY`) vs pull (`PollingCacheSync` over `Repository.versions`) split per backend, why a late/duplicate/dropped event is **safe by construction** (the cell stamp guard), and why the consumer lives in `:manager` (where the cache is) while the capability lives in `:core`. |
 | **This wiki** | Proposed | This wiki itself: taxonomy, page inventory, the source-of-truth hierarchy (README sells, wiki teaches, Javadoc specifies), and the callout/code/language conventions every page follows. |
 
 > 📌 **Note** — read each rationale next to the implementation it governs: the distribution decisions next to
@@ -50,9 +50,9 @@ The capability interfaces:
 
 | Interface | Adds | Backends that implement it |
 |---|---|---|
-| `tx.TransactionalStorage` | `inTransaction(scope -> future)` | SQL (incl. H2), Mongo (replica set), InMemory (no isolation) — **not** LocalFile |
-| `schema.SchemaAwareStorage` | `register(...).migrate()`, forward-only, `_schema_migrations` | SQL, Mongo, LocalFile — **not** InMemory |
-| `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()`, a push feed for cross-process cache invalidation | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory — **not** MySQL/MariaDB, H2, LocalFile (they poll) |
+| `tx.TransactionalStorage` | `inTransaction(scope -> future)` | SQL (incl. H2), Mongo (replica set), InMemory (no isolation) — **not** LocalFile, GroupedFile |
+| `schema.SchemaAwareStorage` | `register(...).migrate()`, forward-only, `_schema_migrations` | SQL, Mongo, LocalFile, GroupedFile, InMemory (ephemeral ledger) — every backend |
+| `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()`, a push feed for cross-process cache invalidation | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory — **not** MySQL/MariaDB, H2, LocalFile, GroupedFile (they poll) |
 
 > 🧭 **Decision** — a flag (`storage.supportsTransactions()`) would let a backend *claim* a feature it can't
 > honor, deferring the failure to runtime. An interface makes "no backend pretends to support something it
@@ -113,10 +113,11 @@ A few load-bearing decisions that surprise people reading the source:
   members, and `CachingManager` itself is subclassable — so a deployment can add metrics or swap the backing
   map. Most code configures via `CacheOptions`/`CachePolicy` and never subclasses. Detailed in
   `manager/README.md`; surfaced in [[Caching Managers]] and [[Extending the Library|Extending-the-Library]].
-- **The dual-target build.** Production code is authored in Java 17 syntax but compiled to **Java 8 bytecode**
-  via Jabel (`--release 8`), while the toolchain that runs the *tests* is JDK 25. So production code must stay
-  Java-8-*runtime*-safe (no Java 9+ APIs) even though it reads like modern Java — e.g. `StorageExecutors`
-  reflects `newVirtualThreadPerTaskExecutor` instead of calling it directly. See [[Building from Source]].
+- **The dual-target build.** Production code is authored in modern Java syntax but compiled to **Java 8
+  bytecode** via Jabel (`--release 8`) on a single Java 25 toolchain that also runs the *tests*. So production
+  code must stay Java-8-*runtime*-safe (no Java 9+ APIs) even though it reads like modern Java — e.g.
+  `StorageExecutors` reflects `newVirtualThreadPerTaskExecutor` instead of calling it directly. See
+  [[Building from Source]].
 - **Logging is silent by default with an ERROR floor.** Routine ops emit nothing under the factory default;
   failures always emit, and no configuration can switch that floor off. Privacy is the default: events carry
   counts/durations/collection names, never entity content. Rationale in the `log/` package Javadoc; usage in
@@ -132,7 +133,7 @@ When you're unsure which document to trust, this is the order:
 
 A fact lives in exactly **one** canonical place; everywhere else links to it. Version numbers live in the
 version catalog and are surfaced on a single page — [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]] — and never restated
-elsewhere. Wiki code examples mirror **tested** entity shapes (`TestPlayer`, `PlayerProfile`, …) so they can't
+elsewhere. Wiki code examples mirror **tested** entity shapes (`TestPlayer`, `Player`, `Guild`, …) so they can't
 silently rot.
 
 ---

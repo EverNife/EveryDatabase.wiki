@@ -99,7 +99,8 @@ Declared indexes ([[Indexing & Queries|Indexing-and-Queries]]) become real `_idx
 populated at save time, auto-`ALTER`ed/backfilled when added and dropped when removed.
 
 > 📌 **Note** — like every SQL backend, PostgreSQL requires a **JSON codec** (`isJsonCodec()`); a
-> `JacksonYamlCodec` is rejected. Only [[Local Files]] accepts YAML. See [[Codecs]].
+> `JacksonYamlCodec` is rejected. Only the file backends ([[Local Files]] and [[Grouped Files]])
+> accept YAML. See [[Codecs]].
 
 ---
 

@@ -198,6 +198,7 @@ Not every backend enforces the version check. Where it isn't enforced, a version
 | **MongoDB** | ✅ | enforced; a first-insert race surfaces as `OptimisticLockException` too (never a raw `MongoWriteException`) |
 | **H2** | ❌ *(opts out by design)* | silently degrades to plain upsert; `H2SqlRepository.supportsVersioning()` returns `false` |
 | **Local Files** | ❌ | plain upsert |
+| **Grouped Files** | ❌ | plain upsert |
 | **In-Memory** | ❌ | plain upsert |
 
 > ⚠️ **Gotcha** — **H2 deliberately opts out.** A versioned descriptor on H2 never throws

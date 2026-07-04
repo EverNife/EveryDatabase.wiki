@@ -2,10 +2,10 @@
 
 **What this page covers:** opening the local-file backend with `Storages.createLocalFile`, the two
 `LocalFileConfig` constructors (a base directory, optionally pretty-print + periodic fsync), the
-**one-file-per-entity** on-disk layout, the fact that this is the **only backend that accepts a
-non-JSON (YAML) codec**, how queries work as a **correct-but-slow full scan** (no real index, yet
-still validating index declarations), crash-safe **atomic writes**, and the two things it *can't*
-do — **no transactions**, no index acceleration.
+**one-file-per-entity** on-disk layout, the fact that this backend accepts a **non-JSON (YAML)
+codec** (one of the two file backends that do — see also [[Grouped Files]]), how queries work as a
+**correct-but-slow full scan** (no real index, yet still validating index declarations), crash-safe
+**atomic writes**, and the two things it *can't* do — **no transactions**, no index acceleration.
 
 > 📌 **Note** — switching to local files is a one-line change at construction. From
 > `storage.repository(...)` onward your code is identical to every other backend. See
@@ -111,10 +111,11 @@ match `^[a-zA-Z][a-zA-Z0-9_]*$`.
 
 ---
 
-## The only backend that accepts YAML
+## A file backend that accepts YAML
 
-Local files treat the serialized payload as **opaque bytes**, so this is the **one** backend that
-accepts a non-JSON codec. Pair it with `JacksonYamlCodec` to get human-friendly `.yml` files:
+Local files treat the serialized payload as **opaque bytes**, so — together with [[Grouped Files]] —
+this is one of the two backends that accept a non-JSON codec. Pair it with `JacksonYamlCodec` to get
+human-friendly `.yml` files:
 
 ```java
 import br.com.finalcraft.everydatabase.codec.JacksonYamlCodec;
@@ -133,10 +134,11 @@ name: "Alice"
 score: 100
 ```
 
-> ⚠️ **Gotcha** — `JacksonYamlCodec` works **here only**. SQL, Mongo, and in-memory require a JSON
-> codec (`codec.isJsonCodec()`) and throw `IllegalArgumentException` from `repository(...)` if given
-> YAML. If you later migrate a YAML local-file store into SQL, change the codec mid-transfer with the
-> two-arg `descriptor(srcDesc, dstDesc)` form — see [[Moving Data Between Backends]] and [[Codecs]].
+> ⚠️ **Gotcha** — `JacksonYamlCodec` works only on the **file backends** (here and [[Grouped Files]]).
+> SQL, Mongo, and in-memory require a JSON codec (`codec.isJsonCodec()`) and throw
+> `IllegalArgumentException` from `repository(...)` if given YAML. If you later migrate a YAML
+> local-file store into SQL, change the codec mid-transfer with the two-arg
+> `descriptor(srcDesc, dstDesc)` form — see [[Moving Data Between Backends]] and [[Codecs]].
 
 For JSON, `JacksonJsonCodec.pretty(Type.class)` gives indented, human-readable output (the plain
 `JacksonJsonCodec` is compact). YAML is inherently readable.
@@ -225,9 +227,10 @@ untouched.
 ## See also
 
 - [[Choosing a Backend]] — the capability matrix and data-at-rest formats across all backends.
+- [[Grouped Files]] — the key-major sibling (one file per key, every collection together).
 - [[Quick Start]] — the minimal describe → open → use → close round-trip.
 - [[The Async API]] — the `CompletableFuture` model every call shares.
-- [[Codecs]] — `JacksonYamlCodec` (local-files-only) vs the JSON-required backends; `pretty` JSON.
+- [[Codecs]] — `JacksonYamlCodec` (file backends only) vs the JSON-required backends; `pretty` JSON.
 - [[Indexing & Queries|Indexing-and-Queries]] — why declarations are validated even without a real index.
 - [[Schema Migrations]] — `LocalFileMigration`, `_schema_migrations.json`, forward-only.
 - [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key/collection contract and filename sanitisation.

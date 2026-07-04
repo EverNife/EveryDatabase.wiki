@@ -17,10 +17,10 @@ import br.com.finalcraft.everydatabase.codec.JacksonYamlCodec;
 // Compact JSON — the default; what a database wants.
 Codec<PlayerData> json   = new JacksonJsonCodec<>(PlayerData.class);
 
-// Indented JSON — for human-readable LocalFile output.
+// Indented JSON — for human-readable file-backend output.
 Codec<PlayerData> pretty = JacksonJsonCodec.pretty(PlayerData.class);
 
-// YAML — LocalFile only.
+// YAML — file backends only (LocalFile / GroupedFile).
 Codec<PlayerData> yaml   = new JacksonYamlCodec<>(PlayerData.class);
 
 // Attach one to the descriptor:
@@ -49,8 +49,8 @@ public interface Codec<V> {
 ```
 
 - **`encode` / `decode`** are the round-trip; failures throw `CodecException`.
-- **`contentType()`** is the MIME type of the encoded form. Backends that store raw bytes (LocalFile)
-  use it to log/pick a format; the two defaults below are derived from it.
+- **`contentType()`** is the MIME type of the encoded form. The file backends (LocalFile, GroupedFile)
+  use it to pick the on-disk format; the two defaults below are derived from it.
 - **`isJsonCodec()`** is the **backend-compatibility seam** (next section).
 - **`fileExtension()`** drives per-entity filenames in LocalFile (`"json"` → `players/<key>.json`,
   `"yml"` → `.yml`).
@@ -60,9 +60,9 @@ public interface Codec<V> {
 ## `isJsonCodec()` — the compatibility seam
 
 This single predicate decides where a codec is allowed to run. Several backends — **SQL, MongoDB,
-InMemory** — parse or store the payload as **native JSON**, so they *require* a JSON codec. Only
-**LocalFile** treats the payload as opaque bytes, so it's the one backend that also accepts YAML (or
-anything else).
+InMemory** — parse or store the payload as **native JSON**, so they *require* a JSON codec. The **file
+backends (LocalFile and GroupedFile)** don't parse the payload as JSON, so they are the ones that also
+accept YAML (the container format follows the codec).
 
 | Backend | Accepts | Why |
 |---|---|---|
@@ -71,7 +71,8 @@ anything else).
 | H2 | JSON only | stored as JSON text in a TEXT column |
 | MongoDB | JSON only | parsed into a native BSON sub-document |
 | InMemory | JSON only | parses/stores the payload as JSON |
-| **LocalFile** | **JSON or YAML** | opaque bytes, format is the codec's business |
+| **LocalFile** | **JSON or YAML** | one file per entity, format is the codec's business |
+| **GroupedFile** | **JSON or YAML** | key-major aggregate files, format follows the codec |
 
 ```java
 // ✗ A YAML codec on a JSON-requiring backend is rejected.
@@ -168,15 +169,16 @@ ObjectMapper yamlSafe= JacksonConfig.storageSafe(new YAMLMapper());   // same ru
 
 ---
 
-## `JacksonYamlCodec` — LocalFile only
+## `JacksonYamlCodec` — file backends only
 
 ```java
 Codec<PlayerData> yaml = new JacksonYamlCodec<>(PlayerData.class);  // contentType() = "application/yaml"
 ```
 
 It reports `application/yaml`, so `isJsonCodec()` is `false` and `fileExtension()` is `"yml"`.
-That's exactly what lets LocalFile write `players/<key>.yml`, and exactly what stops you attaching it
-to a JSON-requiring backend. Use it when you want config-style, hand-editable files on disk.
+That's exactly what lets LocalFile write `players/<key>.yml` (and GroupedFile emit YAML aggregate
+files), and exactly what stops you attaching it to a JSON-requiring backend. Use it when you want
+config-style, hand-editable files on disk.
 
 ---
 

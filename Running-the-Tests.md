@@ -21,8 +21,8 @@ No Docker on the machine? The integration suites **self-skip**; the embedded one
 ./gradlew :core:test -PnoDocker -PskipStress    # embedded only (H2 / LocalFile / InMemory), fast
 ```
 
-> 📌 **Note** — the build prerequisites (JDK 25 launcher, the JDK-17 production compile) are on
-> [[Building from Source]]. This page is just the *test* mechanics.
+> 📌 **Note** — the build prerequisites (the single JDK 25 toolchain that compiles and runs everything)
+> are on [[Building from Source]]. This page is just the *test* mechanics.
 
 ---
 
@@ -40,18 +40,21 @@ server is unreachable they self-skip**, so the build never fails just because a 
 
 ## Integration databases via Docker compose
 
-The SQL/Mongo suites need real servers. `docker-compose.yml` starts all three on **non-default high
+The SQL/Mongo suites need real servers. `docker-compose.yml` starts all of them on **non-default high
 ports** chosen to avoid clashing with any default-port databases already on your host — and these
-ports/credentials match the test defaults, so **no configuration is needed**.
+ports/credentials match the test defaults, so **no configuration is needed**. Valkey and Redis back the
+`:manager-jedis` cache-sync transport tests.
 
 | Service | Host port | Credentials |
 |---|---|---|
 | MariaDB (MySQL-compatible) | `39306` | `root` / `root` |
 | PostgreSQL | `39307` | `root` / `root` |
-| MongoDB | `39308` | `root` / `root` |
+| MongoDB | `39308` | none — open 1-node replica set (`mongodb://localhost:39308/?directConnection=true`) |
+| Valkey | `39309` | none — open |
+| Redis | `39310` | none — open |
 
 ```bash
-docker compose up -d            # start all three in the background
+docker compose up -d            # start all services in the background
 docker compose up -d mariadb    # or just one
 docker compose ps               # status / healthcheck of each container
 docker compose logs -f          # watch initialization

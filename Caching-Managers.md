@@ -62,6 +62,11 @@ public class CachingManager<K, V> implements RefResolver<K, V> {
 > startup, before any code resolves a ref of that type; an unregistered type makes `resolve()` return
 > a failed future and `peek()` throw. See [[Typed References (Ref)|Typed-References]] → Binding.
 
+> 📌 **Note** — registering a **second, different** manager for the same type in one registry
+> **throws `IllegalStateException`** — it is never a silent last-writer-wins overwrite. (Re-registering
+> the *same* instance is a harmless no-op; to intentionally replace, `unregister(Type.class)` first.)
+> This is the same collision the no-global-registry design exists to prevent, caught at wiring time.
+
 ---
 
 ## Creating one: `RefRegistry.manager` vs subclassing
@@ -221,6 +226,26 @@ backend. It's a copy: mutating the returned collection doesn't affect the cache.
 `repository()` is your escape hatch for `query(...)`, `findBy(...)`, `count()`, and any
 cache-bypassing read; see [[Indexing & Queries|Indexing-and-Queries]] and [[CRUD Operations]].
 
+### Metrics: `stats()` / `resetStats()`
+
+Every manager keeps **always-on** hit/miss counters — counting is ~free (`LongAdder`, striped to
+avoid hot-path contention); only *reading* a snapshot allocates. `stats()` returns an immutable
+`CacheStats` (package `…manager.observ`); `resetStats()` zeroes the counters:
+
+```java
+CacheStats s = guilds.stats();
+s.hitCount();  s.missCount();  s.hitRate();          // reads served vs. missed (hitRate ∈ [0,1])
+s.loadSuccessCount();  s.loadFailureCount();  s.loadFailureRate();
+s.invalidationCount();  s.evictionCount();  s.liveSize();   // liveSize = live cells (tombstones excluded)
+guilds.resetStats();   // best-effort zero — for tests or windowed reporting
+```
+
+`CacheStats` carries **only counts** — never entity content or keys — so it is safe to log or
+export. It counts **manager-mediated** reads (`resolve`/`peek`/`getAll`); a `Ref` that has memoized
+its cell reads the value lock-free without going through the manager, so those reads are **not**
+counted. The cache-sync layer exposes a parallel snapshot (`cacheSync.stats()` → `CacheSyncStats`,
+plus `cacheSync.mode()`); see [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] → Observability.
+
 ---
 
 ## The identity map: cells, stamps, and tombstones
@@ -356,7 +381,7 @@ dropped. Inspect the returned [`BatchSaveReport`](#batchsavereport) for what fai
 an empty report:
 
 ```java
-public interface BatchSaveReport<K> {
+public final class BatchSaveReport<K> {
     boolean isEmpty();
     boolean hasFailures();
     List<KeyOutcome<K>> failures();
@@ -364,7 +389,7 @@ public interface BatchSaveReport<K> {
     List<K> erroredKeys();      // ERROR outcomes - these cells were kept
 }
 
-public interface KeyOutcome<K> {
+public final class KeyOutcome<K> {
     K key();
     Status status();            // SAVED / CONFLICT / ERROR
     Throwable error();

@@ -43,7 +43,7 @@ The identifier of an entity, persisted by its **`toString()`** (≤ 255 chars) a
 
 The serialization strategy for an entity: `encode`/`decode` to bytes plus `contentType()`,
 `isJsonCodec()`, and `fileExtension()`. `JacksonJsonCodec` (compact by default, `pretty(...)` indented)
-and `JacksonYamlCodec` (LocalFile only) are provided. `isJsonCodec()` is the compatibility seam — SQL,
+and `JacksonYamlCodec` (file backends only) are provided. `isJsonCodec()` is the compatibility seam — SQL,
 Mongo, and InMemory require a JSON codec. → [[Codecs]]
 
 ### Capability
@@ -64,13 +64,14 @@ with factories (`IndexHint.string` / `integer` / `bigInt` / `decimal` / `bool` /
 An opt-in concurrency guard: a `long`/`Long` version field that starts at `0` and increments per update;
 a save only succeeds if the stored version matches. A mismatch throws `OptimisticLockException`. Declared
 with `@OptimisticLock`, `.versioned()`, or `.version(getter, setter)`. Enforced by MySQL/MariaDB,
-PostgreSQL, and Mongo; H2/LocalFile/InMemory don't enforce it. → [[Optimistic Locking]]
+PostgreSQL, and Mongo; H2/LocalFile/GroupedFile/InMemory don't enforce it. → [[Optimistic Locking]]
 
 ### Migration
 
 A forward-only schema change applied exactly once, in version order. Backends that implement
-`SchemaAwareStorage` record applied versions in a reserved `_schema_migrations` table/collection/file.
-Base classes: `SqlMigration`, `MongoMigration`, `LocalFileMigration`. → [[Schema Migrations]]
+`SchemaAwareStorage` record applied versions in a reserved `_schema_migrations` table/collection/file
+(InMemory keeps an ephemeral in-memory ledger). Base classes: `SqlMigration`, `MongoMigration`,
+`LocalFileMigration`, `GroupedFileMigration`, `InMemoryMigration`. → [[Schema Migrations]]
 
 ---
 
@@ -182,8 +183,9 @@ each event to the right manager's `invalidate`/`evict`. → [[Cross-Process Cach
 
 The **pull** counterpart for backends without a push feed (MySQL/MariaDB). On an interval it reads the
 current `lock_version` of each manager's *cached* keys via `Repository.versions(...)` and invalidates on
-a version bump / evicts on a backend delete. Update detection needs a versioned descriptor (H2/LocalFile
-report `0`, so polling there catches only deletes). → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+a version bump / evicts on a backend delete. Update detection needs a versioned descriptor
+(H2/LocalFile/GroupedFile report `0`, so polling there catches only deletes). →
+[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 
 ### Origin id
 

@@ -67,13 +67,13 @@ with `JacksonYamlCodec` fails with `IllegalArgumentException`.
 Storages.createSQL(cfg).repository(
         EntityDescriptor.builder(UUID.class, P.class).codec(new JacksonYamlCodec<>(P.class))…);
 
-// ✅ LocalFile is the ONLY backend that accepts YAML
+// ✅ the file backends (LocalFile, GroupedFile) are the only ones that accept YAML
 Storages.createLocalFile(cfg).repository(
         EntityDescriptor.builder(UUID.class, P.class).codec(new JacksonYamlCodec<>(P.class))…);
 ```
 
-Use `JacksonJsonCodec` everywhere except when you specifically want human-readable `.yml` files on
-LocalFile. → [[Codecs]]
+Use `JacksonJsonCodec` everywhere except when you specifically want human-readable `.yml` files on a
+file backend (LocalFile or GroupedFile). → [[Codecs]]
 
 ---
 
@@ -127,8 +127,8 @@ end. → [[Indexing & Queries|Indexing-and-Queries]]
 
 `MongoStorage` implements `TransactionalStorage`, but `inTransaction(...)` only works against a MongoDB
 **replica set** (4.0+). On a standalone `mongod` it throws at runtime. The InMemory backend is
-transactional too, but with **no isolation** (atomic apply, no concurrent-reader guarantees). LocalFile
-is **not** transactional at all.
+transactional too, but with **no isolation** (atomic apply, no concurrent-reader guarantees). The file
+backends (LocalFile, GroupedFile) are **not** transactional at all.
 
 > ⚠️ **Gotcha** — `instanceof TransactionalStorage` being `true` does not mean the *deployment* supports
 > it. Mongo needs a replica set; gate accordingly.
@@ -260,9 +260,10 @@ concurrent-write conflict; if that matters, reconcile explicitly rather than rel
 ## 20. Cache-sync polling catches only deletes without versioning — and Postgres `NOTIFY` is lossy
 
 [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] has two sharp edges. On a **poll** backend
-(MySQL/MariaDB, H2, LocalFile) `PollingCacheSync` detects an in-place *update* only when the descriptor
-is **versioned** (`@OptimisticLock`); a non-versioned descriptor — and **H2**, which doesn't enforce
-`lock_version` — reports version `0` for every key, so polling there catches **deletes only**. And the
+(MySQL/MariaDB, H2, LocalFile, GroupedFile) `PollingCacheSync` detects an in-place *update* only when the
+descriptor is **versioned** (`@OptimisticLock`); a non-versioned descriptor — and **H2/LocalFile/GroupedFile**,
+which don't enforce `lock_version` — report version `0` for every key, so polling there catches **deletes
+only**. And the
 **PostgreSQL** push transport (`LISTEN/NOTIFY`) is **fire-and-forget**: an instance disconnected during a
 `NOTIFY` misses that event.
 

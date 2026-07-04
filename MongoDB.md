@@ -115,8 +115,8 @@ tooling (Compass, `mongosh`, aggregation pipelines) — it isn't a blob you have
 
 > ⚠️ **Gotcha** — **Mongo requires a JSON codec.** `storage.repository(...)` throws
 > `IllegalArgumentException` if the descriptor's codec isn't a JSON codec (`codec.isJsonCodec()`),
-> because the payload is stored and parsed as native JSON/BSON. `JacksonYamlCodec` is **only**
-> accepted by [[Local Files]]. Use `JacksonJsonCodec` here. See [[Codecs]].
+> because the payload is stored and parsed as native JSON/BSON. `JacksonYamlCodec` is accepted **only**
+> by the file backends ([[Local Files]] and [[Grouped Files]]). Use `JacksonJsonCodec` here. See [[Codecs]].
 
 The key is persisted as `key.toString()` and must be a stable, unique string of **≤ 255
 characters** (the value's `equals`/`hashCode` must be consistent). An oversized key makes `save`'s

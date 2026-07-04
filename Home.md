@@ -4,8 +4,8 @@
 
 A backend-agnostic persistence layer for the JVM. Write your data-access code **once** against a
 small, typed, `CompletableFuture`-based API — then run it on **MySQL/MariaDB, PostgreSQL, H2,
-MongoDB, local files, or in-memory** without changing a line. Migrate data between any two of them
-with a single builder.
+MongoDB, local files, grouped files, or in-memory** without changing a line. Migrate data between any
+two of them with a single builder.
 
 This wiki is the **developer guide** !
 
@@ -37,7 +37,7 @@ New to the library? Walk this path:
 
 ## Pick a backend
 
-Six backends behind one API. The [[Choosing a Backend]] page has the full capability matrix; the
+Seven backends behind one API. The [[Choosing a Backend]] page has the full capability matrix; the
 short version:
 
 | Backend | Good for | Transactions | Migrations | Indexes | Optimistic locking |
@@ -47,7 +47,8 @@ short version:
 | **H2** | embedded / dev | ✅ | ✅ | ✅ | ❌ |
 | **MongoDB** | document workloads | ✅¹ | ✅ | ✅ | ✅ |
 | **Local files** | tiny deploys, human-readable | ❌ | ✅ | ⚠️ scan | ❌ |
-| **In-memory** | tests / CI | ✅² | ❌ | ✅ | ❌ |
+| **Grouped files** | key-major aggregate files | ❌ | ✅ | ⚠️ scan | ❌ |
+| **In-memory** | tests / CI | ✅² | ✅ | ✅ | ❌ |
 
 <sub>¹ replica set required · ² no isolation</sub>
 
@@ -65,5 +66,5 @@ Mongo, H2, files and memory at once.
 - **[[FAQ]]** — common errors → cause → fix.
 - **[[Glossary]]** — descriptor, codec, cell, tombstone, capability…
 
-> 📌 **Note** — this wiki is maintained as a git submodule of the main repo. To contribute, see
+> 📌 **Note** — this wiki is a separate git repository (gitignored by the main repo). To contribute, see
 > [[Editing this Wiki]].

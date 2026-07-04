@@ -144,6 +144,7 @@ tx.inTransaction(scope -> {
 | **MongoDB** | ✅ *(replica set required)* | multi-document transaction; needs a replica set |
 | **In-Memory** | ✅ *(no isolation)* | atomic commit/rollback, but **no isolation** between concurrent transactions |
 | **Local Files** | ❌ | does **not** implement `TransactionalStorage` |
+| **Grouped Files** | ❌ | does **not** implement `TransactionalStorage` |
 
 Implementation note: SQL backends bind the transaction to one connection via a `ThreadLocal<Connection>`;
 Mongo uses a client session.

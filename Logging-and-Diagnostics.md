@@ -155,9 +155,10 @@ Two paths, both shown above:
    SqlStorage        sql    = new SqlStorage(sqlConfig, logCfg);
    PostgreSqlStorage pg     = new PostgreSqlStorage(sqlConfig, logCfg);
    H2SqlStorage      h2     = new H2SqlStorage(sqlConfig, logCfg);
-   MongoStorage      mongo  = new MongoStorage(mongoConfig, logCfg);
-   LocalFileStorage  files  = new LocalFileStorage(localFileConfig, logCfg);
-   InMemoryStorage   mem    = new InMemoryStorage(logCfg);
+   MongoStorage       mongo   = new MongoStorage(mongoConfig, logCfg);
+   LocalFileStorage   files   = new LocalFileStorage(localFileConfig, logCfg);
+   GroupedFileStorage grouped = new GroupedFileStorage(groupedFileConfig, logCfg);
+   InMemoryStorage    mem     = new InMemoryStorage(logCfg);
    ```
 
 2. **Edited at runtime** — the `Storages` typed factories (`createSQL`, `createMongo`, …) build a storage

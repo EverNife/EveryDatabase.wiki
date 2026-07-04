@@ -2,9 +2,9 @@
 
 **What this page covers:** the ephemeral in-memory backend — `Storages.createInMemory()` (the
 no-arg form you almost always want), why it's the go-to for **tests, CI, and prototyping**, the fact
-that data lives only as long as the JVM, and its two deliberate non-properties: **transactions exist
-but provide no isolation**, and **there are no migrations**. Everything else (CRUD, queries,
-indexing) is identical to every other backend.
+that data lives only as long as the JVM, and its one deliberate non-property: **transactions exist
+but provide no isolation**. Migrations *are* supported (with an ephemeral ledger). Everything else
+(CRUD, queries, indexing) is identical to every other backend.
 
 > 📌 **Note** — because the API is identical across backends, an in-memory store is a faithful
 > stand-in for a real database in tests. Write your code against `Storage` / `Repository`, run it
@@ -100,9 +100,10 @@ Querying an **undeclared** field throws `IllegalArgumentException`, the same as 
 test code exercises the same declaration rules as production. See [[Indexing & Queries|Indexing-and-Queries]].
 
 > ⚠️ **Gotcha** — in-memory requires a **JSON codec** (`codec.isJsonCodec()`); `repository(...)`
-> throws `IllegalArgumentException` for a non-JSON codec like `JacksonYamlCodec` (which only
-> [[Local Files]] accepts). The key contract is the usual one — a stable, unique `toString()` of
-> **≤ 255 characters**. See [[Codecs]] and [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
+> throws `IllegalArgumentException` for a non-JSON codec like `JacksonYamlCodec` (which only the file
+> backends, [[Local Files]] and [[Grouped Files]], accept). The key contract is the usual one — a
+> stable, unique `toString()` of **≤ 255 characters**. See [[Codecs]] and
+> [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 
 ---
 
@@ -129,15 +130,34 @@ storage.inTransaction(scope -> {
 
 ---
 
-## No migrations
+## Migrations: supported, with an ephemeral ledger
 
-`InMemoryStorage` does **not** implement `schema.SchemaAwareStorage` — there is nothing to migrate
-in an ephemeral store, and no `_schema_migrations` tracking. Calling migration methods isn't part of
-this backend's surface.
+`InMemoryStorage` **does** implement `schema.SchemaAwareStorage`, so `storage.register(...).migrate()`
+works. The catch is that its ledger of applied versions lives **in memory** and dies with the
+instance: a fresh `InMemoryStorage` starts at `SchemaVersion.none()` and **re-applies every
+migration**. That's correct — the data and the ledger reset together — but it means DDL-style
+migrations are meaningless here (entities are JSON blobs in a map, not rows with columns). The point
+of an in-memory migration is a **data** migration: seed reference data, or transform existing
+entities. Extend `InMemoryMigration` and override `executeOnStorage(InMemoryStorage)`:
 
-> 📌 **Note** — if your code calls `storage.register(...).migrate()` and you want it to exercise the
-> migration path in a test, run that test against [[H2]] (which implements `SchemaAwareStorage`)
-> rather than in-memory. See [[Schema Migrations]] and the matrix in [[Choosing a Backend]].
+```java
+import br.com.finalcraft.everydatabase.modules.memory.InMemoryMigration;
+
+class V1_SeedDefaults extends InMemoryMigration {
+    @Override public String version()     { return "001"; }
+    @Override public String description() { return "seed default players"; }
+    @Override protected void executeOnStorage(InMemoryStorage storage) {
+        storage.repository(PLAYERS).saveAll(DEFAULT_PLAYERS).join();
+    }
+}
+
+storage.register(new V1_SeedDefaults()).migrate().join();
+```
+
+> 📌 **Note** — because the ledger is ephemeral, in-memory is **not** the place to test that a
+> migration is applied *once and only once* across restarts — for a persistent `_schema_migrations`
+> ledger, run that test against [[H2]]. See [[Schema Migrations]] and the matrix in
+> [[Choosing a Backend]].
 
 Optimistic locking isn't enforced either (in-memory and local files don't enforce it — see
 [[Optimistic Locking]]).
@@ -159,9 +179,10 @@ writer's own events still fan out to a second manager. See [[Cross-Process Cache
 > 🧭 **Decision** — choose **in-memory** for **tests, CI, and prototyping**: instant, ephemeral,
 > zero setup, no external service. It exercises the same `Storage` / `Repository` API, the same
 > index/query rules, and the same codec requirements as production — so it's a faithful fast
-> stand-in. **Do not** rely on it for transaction isolation or migrations (it has neither); when a
-> test needs those, reach for [[H2]] (embedded, full SQL features, still no server). Never use
-> in-memory for data you need to keep — it vanishes with the JVM.
+> stand-in. **Do not** rely on it for transaction isolation (it has none), nor to test that a
+> migration persists across restarts (its ledger is ephemeral); when a test needs either, reach for
+> [[H2]] (embedded, full SQL features, still no server). Never use in-memory for data you need to
+> keep — it vanishes with the JVM.
 
 ---
 
@@ -170,9 +191,9 @@ writer's own events still fan out to a second manager. See [[Cross-Process Cache
 - [[Choosing a Backend]] — the capability matrix and where in-memory fits.
 - [[Quick Start]] — the minimal describe → open → use → close round-trip.
 - [[The Async API]] — the `CompletableFuture` model every call shares.
-- [[H2]] — the embedded alternative when a test needs real transactions or migrations.
+- [[H2]] — the embedded alternative when a test needs real isolation or a persistent migration ledger.
 - [[Transactions]] — what "no isolation" means and which backends provide real isolation.
-- [[Schema Migrations]] — why in-memory has none.
+- [[Schema Migrations]] — `InMemoryMigration`, the ephemeral ledger, and data-migration use.
 - [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — in-memory is the reference push feed that makes it testable.
 - [[Indexing & Queries|Indexing-and-Queries]] — the index/query rules in-memory shares with every backend.
 - [[Codecs]] — why in-memory requires a JSON codec.

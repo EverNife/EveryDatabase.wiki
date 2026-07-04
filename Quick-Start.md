@@ -26,7 +26,7 @@ public class PlayerEntity { // POJO (Plain Old Java Object)
 }
 
 // 2. Create an EntityDescriptor for the Entity.
-EntityDescriptor<UUID, PlayerEntity> PLAYER_DESCRIPTOR = EntityDescriptor.builder(UUID.class, PlayerEntity.class)
+EntityDescriptor<UUID, PlayerEntity> PLAYERS = EntityDescriptor.builder(UUID.class, PlayerEntity.class)
   .collection("player")
   .keyExtractor(PlayerEntity::getUuid)
   .codec(new JacksonJsonCodec<>(PlayerEntity.class))
@@ -53,7 +53,7 @@ repo.save(
 Optional<PlayerEntity> alice = repo.find(aliceId).join(); // -> Optional[Alice]
 long total = repo.count().join();                         // -> 1
 
-// 5. Release the pool when you're done or the applicaiton ends.
+// 5. Release the pool when you're done or the application ends.
 storage.close().join();
 ```
 
@@ -69,7 +69,7 @@ blocking:
 
 ```java
 repo.find(aliceId)
-  .thenApply(opt -> opt.map(PlayerData::getScore).orElse(0))
+  .thenApply(opt -> opt.map(PlayerEntity::getScore).orElse(0))
   .thenAccept(score -> System.out.println("score = " + score));
 ```
 

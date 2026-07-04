@@ -41,6 +41,7 @@ Typed builders return concrete types, so capability interfaces are reachable wit
 | `Storages.createH2(SqlConfig)` | `H2SqlStorage` | `jdbc:h2:mem:` / `file:` / `tcp:` |
 | `Storages.createMongo(MongoConfig)` | `MongoStorage` | tx needs a replica set |
 | `Storages.createLocalFile(LocalFileConfig)` | `LocalFileStorage` | one file per entity |
+| `Storages.createGroupedFile(GroupedFileConfig)` | `GroupedFileStorage` | key-major aggregate files |
 | `Storages.createInMemory()` | `InMemoryStorage` | ephemeral |
 | `Storages.create(StorageConfig)` | `Storage` | dispatches by config type |
 
@@ -53,10 +54,10 @@ Typed builders return concrete types, so capability interfaces are reachable wit
 ## `Storage` — lifecycle + repository factory
 
 ```java
-CompletableFuture<Void>    init();      // idempotent
-CompletableFuture<Void>    close();     // idempotent
-CompletableFuture<Boolean> health();
-<K, V> Repository<K, V>    repository(EntityDescriptor<K, V> descriptor);   // cached per collection
+CompletableFuture<Void>         init();      // idempotent
+CompletableFuture<Void>         close();     // idempotent
+CompletableFuture<HealthStatus> health();     // isConnected() / details()
+<K, V> Repository<K, V>          repository(EntityDescriptor<K, V> descriptor);   // cached per collection
 ```
 
 `repository(sameDescriptor)` returns the same object each time. See [[Architecture Overview]].
@@ -74,7 +75,7 @@ CompletableFuture<Boolean> health();
 | `delete(K key)` | `CompletableFuture<Boolean>` | `true` if it existed |
 | `exists(K key)` | `CompletableFuture<Boolean>` | |
 | `count()` | `CompletableFuture<Long>` | |
-| `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` | cheap key+version read; `0` if unversioned/H2; powers cache-sync polling |
+| `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` | cheap key+version read; enforcing backends report `lock_version`, H2/LocalFile/GroupedFile report `0`, InMemory the stored version; absent keys omitted; powers cache-sync polling |
 | `all()` | `CompletableFuture<Stream<V>>` | |
 | `findBy(String fieldPath, Object value)` | `CompletableFuture<List<V>>` | declared index only |
 | `query(Query query)` | `CompletableFuture<List<V>>` | declared indexes only |
@@ -142,12 +143,12 @@ repo.query(Query.eq("world", "world_nether")
 
 ```java
 new JacksonJsonCodec<>(Type.class)        // compact JSON (the database default)
-JacksonJsonCodec.pretty(Type.class)       // indented JSON (human-readable LocalFile)
-new JacksonYamlCodec<>(Type.class)        // YAML — LocalFile only
+JacksonJsonCodec.pretty(Type.class)       // indented JSON (human-readable file output)
+new JacksonYamlCodec<>(Type.class)        // YAML — file backends only
 ```
 
 `Codec<V>`: `encode` / `decode` / `contentType()` / `isJsonCodec()` / `fileExtension()`. SQL, Mongo and
-InMemory require a JSON codec; only LocalFile accepts YAML. See [[Codecs]].
+InMemory require a JSON codec; only the file backends (LocalFile and GroupedFile) accept YAML. See [[Codecs]].
 
 ---
 
@@ -169,12 +170,13 @@ if (storage instanceof SchemaAwareStorage schema) {
 | Interface | Method | Backends |
 |---|---|---|
 | `tx.TransactionalStorage` | `inTransaction(scope -> future)` | SQL (incl. H2), Mongo (replica set), InMemory (no isolation) |
-| `schema.SchemaAwareStorage` | `register(...).migrate()` | SQL, Mongo, LocalFile |
+| `schema.SchemaAwareStorage` | `register(...).migrate()` | SQL, Mongo, LocalFile, GroupedFile, InMemory (ephemeral ledger) |
 | `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()` | Mongo, PostgreSQL, InMemory *(others poll)* |
 
 Migration base classes: `SqlMigration` (override `upScript()`), `MongoMigration` (override
-`executeOnDatabase(MongoDatabase)`), `LocalFileMigration` (override `executeOnStorage(LocalFileStorage)`);
-`MigrationContext.getNativeClient(Type.class)`. See [[Transactions]] and [[Schema Migrations]].
+`executeOnDatabase(MongoDatabase)`), `LocalFileMigration`, `GroupedFileMigration`, `InMemoryMigration`
+(override `executeOnStorage(...)`); `MigrationContext.getNativeClient(Type.class)`. See [[Transactions]]
+and [[Schema Migrations]].
 
 ---
 

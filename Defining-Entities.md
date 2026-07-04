@@ -137,15 +137,15 @@ above. (The test entities and the manager examples are written this way.)
 | Codec | Output | Use it for |
 |---|---|---|
 | `new JacksonJsonCodec<>(Type.class)` | **compact** JSON | the default — smallest payload, what a database wants |
-| `JacksonJsonCodec.pretty(Type.class)` | indented JSON | human-readable LocalFile output |
-| `new JacksonYamlCodec<>(Type.class)` | YAML | **LocalFile only** — eyeball-friendly `.yml` files |
+| `JacksonJsonCodec.pretty(Type.class)` | indented JSON | human-readable file-backend output |
+| `new JacksonYamlCodec<>(Type.class)` | YAML | **file backends only** (LocalFile / GroupedFile) — eyeball-friendly `.yml` files |
 
 > ⚠️ **Gotcha** — SQL, Mongo, and InMemory require a **JSON** codec (they parse/store the payload as
-> native JSON). Only LocalFile accepts a non-JSON codec like `JacksonYamlCodec`. Attaching a YAML
-> codec to a SQL descriptor is rejected. The deciding signal is `Codec.isJsonCodec()`; the full story
-> — content types, custom codecs — is on [[Codecs]].
+> native JSON). Only the file backends (LocalFile and GroupedFile) accept a non-JSON codec like
+> `JacksonYamlCodec`. Attaching a YAML codec to a SQL descriptor is rejected. The deciding signal is
+> `Codec.isJsonCodec()`; the full story — content types, custom codecs — is on [[Codecs]].
 
-> 💡 **Tip** — `JacksonJsonCodec.pretty(...)` on a LocalFile backend gives you indented JSON files you
+> 💡 **Tip** — `JacksonJsonCodec.pretty(...)` on a file backend gives you indented JSON files you
 > can read and diff by hand, without leaving JSON for YAML.
 
 ---

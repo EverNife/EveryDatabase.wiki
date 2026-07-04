@@ -222,13 +222,13 @@ StorageTransfer.builder()
 
 ```java
 // 2. Change codec only (YAML files -> JSON in SQL), same collection name on both sides.
-//    The source descriptor uses JacksonYamlCodec (LocalFile-only); the target uses JSON.
+//    The source descriptor uses JacksonYamlCodec (file backends only); the target uses JSON.
 .descriptor(yamlPlayersDesc, jsonPlayersDesc)
 ```
 
 > 📌 **Note** — a codec change like this is exactly why the per-side descriptor exists: SQL/Mongo/InMemory
-> require a JSON codec, while only LocalFile accepts YAML. Read with the source-appropriate codec, write
-> with the target-appropriate one. See [[Codecs]] and [[Choosing a Backend]].
+> require a JSON codec, while only the file backends (LocalFile and GroupedFile) accept YAML. Read with
+> the source-appropriate codec, write with the target-appropriate one. See [[Codecs]] and [[Choosing a Backend]].
 
 ---
 

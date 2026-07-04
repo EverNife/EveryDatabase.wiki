@@ -96,8 +96,9 @@ backends will **reject** your codec with an `IllegalArgumentException` at `repos
 > ⚠️ **Gotcha** — **override `isJsonCodec()` to return `true` whenever your codec emits JSON but its
 > content-type string lacks the literal `"json"`.** Otherwise SQL/Mongo/InMemory refuse it even though the
 > bytes are perfectly valid JSON. Conversely, never return `true` for a non-JSON format — those backends
-> will try to parse it as JSON and fail at runtime. (LocalFile is the only backend that accepts a non-JSON
-> codec; it treats the payload as opaque bytes — which is why `JacksonYamlCodec` is LocalFile-only.)
+> will try to parse it as JSON and fail at runtime. (The **file backends** — LocalFile and GroupedFile —
+> are the only ones that accept a non-JSON codec; they treat the payload as opaque bytes, which is why
+> `JacksonYamlCodec` is file-backend-only.)
 
 ```java
 @Override public String  contentType() { return "application/vnd.myapp.v2"; }
@@ -105,16 +106,17 @@ backends will **reject** your codec with an `IllegalArgumentException` at `repos
 @Override public String  fileExtension(){ return "json"; } // and give LocalFile a sensible filename
 ```
 
-> 📌 **Note** — `fileExtension()` only matters for **LocalFile** (one file per entity). The default derives
-> it from the content-type (`…/json` → `json`, `…/yaml` → `yml`, otherwise the last path segment). Override
-> it when the derivation would produce something ugly.
+> 📌 **Note** — `fileExtension()` only matters for the **file backends** (LocalFile writes one file per
+> entity; GroupedFile groups them). The default derives it from the content-type (`…/json` → `json`,
+> `…/yaml` → `yml`, otherwise the last path segment). Override it when the derivation would produce
+> something ugly.
 
 A non-JSON codec (e.g. a binary format) is fine — just keep it on backends that store opaque bytes:
 
 ```java
 public final class SmileCodec<V> implements Codec<V> {
     @Override public String  contentType() { return "application/x-jackson-smile"; }
-    @Override public boolean isJsonCodec()  { return false; }  // binary — LocalFile only
+    @Override public boolean isJsonCodec()  { return false; }  // binary — file backends only
     @Override public String  fileExtension(){ return "smile"; }
     // encode/decode via a SmileMapper ...
 }
@@ -242,7 +244,7 @@ Be honest about the boundary so you don't build against something that isn't the
 | Route logs anywhere | ✅ | `StorageLogSinks.installDefault(...)` |
 | Add a new **`IndexHint.fieldType`** | ❌ | use the existing types (`string`/`integer`/`bigInt`/`decimal`/`bool`/`timestamp`) — see [Indexing & Queries](Indexing-and-Queries) |
 | Add native **OR** to `Query` | ❌ | union two queries client-side — see [Indexing & Queries](Indexing-and-Queries) |
-| Write a brand-new **backend module** | ⚠️ | not a stable published SPI. The `modules/*` packages (`sql`, `mongo`, `localfile`, `memory`) are internal; subclassing `SqlStorage` for a new dialect works but is unversioned territory — open an issue first. |
+| Write a brand-new **backend module** | ⚠️ | not a stable published SPI. The `modules/*` packages (`sql`, `mongo`, `localfile`, `groupedfile`, `memory`) are internal; subclassing `SqlStorage` for a new dialect works but is unversioned territory — open an issue first. |
 
 > 🧭 **Decision** — need a new **SQL dialect**? The existing pattern is a thin subclass of `SqlStorage`
 > overriding identifier quoting (`q()`), column types, and upsert SQL (that's how `PostgreSqlStorage` and

@@ -70,8 +70,8 @@ source** — the storage you passed to `attach(storage)`, or (under `auto()`) ea
 - **Push** — if that source implements **`ChangeFeedStorage`** (MongoDB, PostgreSQL, InMemory), it
   `subscribe`s to the backend-native change feed. Events arrive as the writes happen; `pollEvery` is
   ignored.
-- **Poll** — otherwise (MySQL/MariaDB, H2, LocalFile) it runs a **`PollingCacheSync`** every
-  `pollEvery(...)` interval, version-checking the keys currently in the cache.
+- **Poll** — otherwise (MySQL/MariaDB, H2, LocalFile, GroupedFile) it runs a **`PollingCacheSync`**
+  every `pollEvery(...)` interval, version-checking the keys currently in the cache.
 
 ```java
 CacheSync.attach(storage)
@@ -99,6 +99,7 @@ push matters. Polling works everywhere through `Repository.versions(...)`.
 | **MySQL / MariaDB** | ❌ | **Jedis pub/sub (opt-in)** | ✅ (primary) | ✅ versioned only |
 | **H2** | ❌ | **Jedis pub/sub (opt-in)** | ✅ | ❌ deletes only |
 | **LocalFile** | ❌ *(v1)* | **Jedis pub/sub (opt-in)** | ✅ (full scan) | ❌ deletes only |
+| **GroupedFile** | ❌ *(v1)* | **Jedis pub/sub (opt-in)** | ✅ (full scan) | ❌ deletes only |
 
 A few footnotes:
 
@@ -111,9 +112,9 @@ A few footnotes:
   connection), but it's **fire-and-forget**: an instance disconnected during a `NOTIFY` misses it →
   pair the managers with a `CachePolicy.ttl(...)` as the safety net.
 - **MySQL/MariaDB** has no native pub/sub — polling is the intended path there.
-- **H2 / LocalFile** are embedded/single-node, so cross-process sync is mostly moot; polling there
-  catches **deletes only** because they don't enforce `lock_version` (every existing key reports
-  version `0`, so an in-place update is invisible to the poller — see
+- **H2 / LocalFile / GroupedFile** are embedded/single-node, so cross-process sync is mostly moot;
+  polling there catches **deletes only** because they don't enforce `lock_version` (every existing key
+  reports version `0`, so an in-place update is invisible to the poller — see
   [[Optimistic Locking]]).
 - **Jedis pub/sub** (the **Transport** column) is an **opt-in** third mechanism that gives the feedless
   backends *real push* (lower latency than polling, and no per-key version-check load on the DB). See
@@ -199,9 +200,9 @@ CacheSync sync = CacheSync.auto()
 ## Pub/sub transport over Redis/Valkey (`everydatabase-manager-jedis`)
 
 The third mechanism: an **explicit pub/sub transport**, decoupled from the data backend. Where a backend
-has **no native feed** (MySQL/MariaDB, H2, LocalFile), `CacheSync` would otherwise fall back to
-**polling**; a transport replaces that poll with **real push** over a Redis/Valkey channel — lower
-latency, and no periodic `versions(...)` load on your database.
+has **no native feed** (MySQL/MariaDB, H2, LocalFile, GroupedFile), `CacheSync` would otherwise fall
+back to **polling**; a transport replaces that poll with **real push** over a Redis/Valkey channel —
+lower latency, and no periodic `versions(...)` load on your database.
 
 > 🧭 **When is it worth it?**
 > - ✅ **Use it on a feedless backend** (MySQL/MariaDB/H2/...): the sweet spot. You go from "poll every
@@ -216,9 +217,9 @@ An **optional add-on module** — declare it alongside `everydatabase-manager` a
 (it brings the Jedis client; nothing else does). Available from **1.0.5**:
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.5'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.5'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.5'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
 ```
 
 ### Wiring it: `.via(transport)`

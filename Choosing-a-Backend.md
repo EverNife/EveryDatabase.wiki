@@ -1,6 +1,6 @@
 # Choosing a Backend
 
-**What this page covers:** the full capability matrix across all six backends (transactions,
+**What this page covers:** the full capability matrix across all seven backends (transactions,
 schema migrations, secondary indexes, optimistic locking, persistence), a decision guide for
 picking one, and how each backend stores your data at rest. The whole point of EveryDatabase is
 that this is a **deployment choice, not an architectural one** — your data-access code is identical
@@ -28,8 +28,11 @@ var h2    = Storages.createH2(new SqlConfig("jdbc:h2:file:./data/storage", "", "
 // Document store:
 var mongo = Storages.createMongo(new MongoConfig("mongodb://localhost:27017", "mydb"));
 
-// Human-readable on disk / no server:
+// Human-readable on disk / no server (one file per entity):
 var file  = Storages.createLocalFile(new LocalFileConfig(Paths.get("data")));
+
+// Human-readable on disk, key-major (one file per key, all collections together):
+var grouped = Storages.createGroupedFile(new GroupedFileConfig(Paths.get("playerdata")));
 
 // Tests / CI — ephemeral:
 var mem   = Storages.createInMemory();
@@ -55,31 +58,35 @@ interface, so the compiler stops you from misusing it.
 | **H2** (mem / file / tcp) | `createH2` | ✅ | ✅ | ✅ native column + B-tree | ❌ *(by design)* | ❌ *(poll)* | Durable / ephemeral |
 | **MongoDB** | `createMongo` | ✅ *(replica set)* | ✅ | ✅ native index | ✅ enforced | ✅ push | Durable |
 | **Local files** | `createLocalFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ❌ *(poll)* | Durable (one file per entity) |
-| **In-memory** | `createInMemory` | ✅ *(no isolation)* | ❌ | ✅ in-memory map | ❌ | ✅ push *(per-process)* | Ephemeral |
+| **Grouped files** | `createGroupedFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ❌ *(poll)* | Durable (one file per key) |
+| **In-memory** | `createInMemory` | ✅ *(no isolation)* | ✅ *(ephemeral ledger)* | ✅ in-memory map | ❌ | ✅ push *(per-process)* | Ephemeral |
 
 A few rows deserve a footnote:
 
 - **Transactions** ([[Transactions]]) come from `tx.TransactionalStorage`. Every SQL dialect
-  (including H2), MongoDB, and in-memory implement it; **local files do not**. MongoDB needs a
-  **replica set** — on a standalone server `inTransaction(...)` throws at runtime. In-memory is
-  atomic but provides **no isolation**.
+  (including H2), MongoDB, and in-memory implement it; **local files and grouped files do not**.
+  MongoDB needs a **replica set** — on a standalone server `inTransaction(...)` throws at runtime.
+  In-memory is atomic but provides **no isolation**.
 - **Schema migrations** ([[Schema Migrations]]) come from `schema.SchemaAwareStorage`. SQL, Mongo,
-  and local files implement it (tracking applied versions in a reserved `_schema_migrations`
-  table/collection/file). **In-memory does not** — there is nothing to migrate.
+  local files, grouped files, **and in-memory** all implement it (tracking applied versions in a
+  reserved `_schema_migrations` table/collection/file). In-memory's ledger is **ephemeral** — it dies
+  with the instance, so a fresh store re-applies every migration; DDL is meaningless there, so its use
+  is data-seeding/transform migrations.
 - **Optimistic locking** ([[Optimistic Locking]]) is opt-in per descriptor and **enforced only by
   MySQL/MariaDB, PostgreSQL, and MongoDB**. H2 deliberately opts out: a versioned descriptor on H2
   silently degrades to plain upsert (never throws `OptimisticLockException`, never fails at
   startup). Local files and in-memory don't enforce it either.
-- **Indexes** ([[Indexing & Queries|Indexing-and-Queries]]) are declared, never implicit. Local files have **no real
-  index** — they answer queries with a correct-but-slow full scan, yet they still **reject an
-  undeclared query field with `IllegalArgumentException` like every other backend**, so a query that
-  works on local files keeps working when you swap to SQL.
+- **Indexes** ([[Indexing & Queries|Indexing-and-Queries]]) are declared, never implicit. The file
+  backends (local files and grouped files) have **no real index** — they answer queries with a
+  correct-but-slow full scan, yet they still **reject an undeclared query field with
+  `IllegalArgumentException` like every other backend**, so a query that works on files keeps working
+  when you swap to SQL.
 - **Change feed** ([[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]) is the `changefeed.ChangeFeedStorage`
   capability — a backend-native **push** of "entity X changed" so the manager's `CacheSync` can
   invalidate other instances' caches. **Mongo** (Change Streams), **PostgreSQL** (`LISTEN/NOTIFY`), and
-  **InMemory** push; **MySQL/MariaDB, H2, and local files** have no push feed and use **version polling**
-  instead — same `CacheSync` API, just a poll interval. This is independent of (and complementary to)
-  optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
+  **InMemory** push; **MySQL/MariaDB, H2, local files, and grouped files** have no push feed and use
+  **version polling** instead — same `CacheSync` API, just a poll interval. This is independent of (and
+  complementary to) optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
 
 ---
 
@@ -94,17 +101,20 @@ queryable in standard DB tooling wherever the engine supports it:
 | **PostgreSQL** | native `JSON` column | plain-text JSON (not `JSONB`) |
 | **H2** | `TEXT` column | H2's JSON support is limited on 1.x; stored as text |
 | **MongoDB** | native BSON sub-document | not an escaped string — a real document |
-| **Local files** | one file per entity | JSON *or* YAML (the only backend that accepts YAML) |
+| **Local files** | one file per entity | JSON *or* YAML (a file backend — accepts YAML) |
+| **Grouped files** | one file per key (all collections) | JSON *or* YAML (a file backend — accepts YAML) |
 | **In-memory** | live JVM objects (parsed JSON) | nothing on disk |
 
 > 📌 **Note** — **SQL, Mongo, and in-memory require a JSON codec** (`codec.isJsonCodec()`); they
-> parse/store the payload as native JSON. **Local files** is the only backend that accepts a
-> non-JSON codec such as `JacksonYamlCodec`. See [[Codecs]].
+> parse/store the payload as native JSON. The **file backends** — [[Local Files]] and
+> [[Grouped Files]] — are the only ones that accept a non-JSON codec such as `JacksonYamlCodec`. See
+> [[Codecs]].
 
 Index values get their own materialized column/field where a real index exists: SQL and Mongo store
 a `_idx_<field>` column/field populated at save time with a real B-tree behind it; in-memory keeps a
-`Map<value, Set<key>>`; local files store nothing extra and scan. TIMESTAMP index fields are stored
-as native date types in SQL columns for readability but compared as epoch-millis everywhere.
+`Map<value, Set<key>>`; the file backends (local files and grouped files) store nothing extra and
+scan. TIMESTAMP index fields are stored as native date types in SQL columns for readability but
+compared as epoch-millis everywhere.
 
 ---
 
@@ -121,10 +131,12 @@ as native date types in SQL columns for readability but compared as epoch-millis
 >   transactions, indexes — but **no optimistic-locking enforcement**, so avoid it when concurrent
 >   writers matter.
 > - **Want to read/diff your data by eye, or have no DB server at all?** → **Local files** with
->   `JacksonYamlCodec`. One human-readable file per entity. No transactions, no real index (full
->   scan), no locking — fine for small/cold datasets.
+>   `JacksonYamlCodec` (one file per entity), or **Grouped files** when your data is *key-major* and
+>   you want the whole entity-root (many collections on one key) in **one** file loaded and saved as a
+>   unit. Both: human-readable, no transactions, no real index (full scan), no locking — fine for
+>   small/cold datasets.
 > - **Tests, CI, prototyping?** → **In-memory**. Instant, ephemeral, no setup. Transactions exist
->   but without isolation; no migrations.
+>   but without isolation; migrations run but their ledger is ephemeral.
 
 A common production pattern: **ship on H2 or local files for small deployments, let operators flip
 to MariaDB/Mongo for large ones**, and move the live data with [[Moving Data Between Backends]] —
@@ -141,6 +153,7 @@ Each backend page covers its config, construction modes, and dialect quirks:
 - [[H2]] — mem / file / tcp URLs, the no-optimistic-locking opt-out, the 1.x↔2.x file-format warning.
 - [[MongoDB]] — `MongoConfig`, replica-set transactions, BSON storage.
 - [[Local Files]] — one file per entity, YAML option, full-scan queries.
+- [[Grouped Files]] — one file per key (key-major), YAML option, full-scan queries.
 - [[In-Memory]] — ephemeral, tests/CI.
 
 ---
