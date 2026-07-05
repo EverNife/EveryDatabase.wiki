@@ -106,17 +106,21 @@ Collections only co-locate when they share the same key space (the same `key.toS
 > join and persisted on quit as a **single** read/write per key. One file is the whole entity-root.
 
 The filename is the sanitized key plus the codec's extension (`.yml` / `.json`). Path-separator
-characters, case-differing names on case-insensitive filesystems, and reserved Windows device names
-are handled by `FileKeyNames.safeStem` (a stable hash suffix is appended so the file **and** its
-per-key lock always collide-or-not together). The key contract is otherwise the same as everywhere —
+characters, case-differing names on case-insensitive filesystems, reserved Windows device names, and a
+key long enough to overflow the OS filename/path limit are all handled by `FileKeyNames.safeStem` (a
+stable hash suffix is appended — and an over-long stem is hash-truncated to a short prefix plus that
+hash — so it stays **one file per key** and portable, and the file **and** its per-key lock always
+collide-or-not together). The key contract is otherwise the same as everywhere —
 a stable, unique `toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
 Collection names must match `^[a-zA-Z][a-zA-Z0-9_]*$`.
 
-> 📌 **Note** — writes are **crash-safe**. Each save is a read-modify-write of the whole key file,
+> 📌 **Note** — writes are **crash-atomic**. Each save is a read-modify-write of the whole key file,
 > guarded by a per-key write lock (shared storage-wide so two collections of the same key never lose
 > each other's update), then published via a sibling `.tmp` + `ATOMIC_MOVE` (falling back when the
 > filesystem can't do an atomic move). A crash mid-write never leaves a truncated file — at worst an
-> orphan `.tmp`. Deleting a key's last remaining collection removes the now-empty file.
+> orphan `.tmp`. This guards against *torn* files, not power loss: the write is **not** fsynced, so the
+> very last save can still be lost on a power cut if the OS hasn't flushed its page cache. Deleting a
+> key's last remaining collection removes the now-empty file.
 
 ---
 
@@ -166,6 +170,12 @@ Crucially, the backend still **validates index declarations** before scanning:
 > it stops a query that works on grouped files from silently breaking when the storage is swapped for
 > SQL/Mongo (which genuinely require the declaration). Declare the field with
 > `.index(IndexHint.<type>("..."))` or `@Indexed`. See [[Indexing & Queries|Indexing-and-Queries]].
+
+> 📌 **Note** — a scan reads each key file individually, so it is **point-in-time consistent per file,
+> not a whole-store snapshot**. A key created or deleted *while the scan runs* may be transiently
+> missing (or double-counted) — the scan sees each file as of the moment it reads it, never a frozen
+> view of the whole directory. For an exact scan (e.g. a `count()` you'll act on), run it against a
+> quiescent store.
 
 ---
 
@@ -219,7 +229,7 @@ storage.register(new V1_SeedAdmins()).migrate().join();
 > 🧭 **Decision** — choose **grouped files** when your data is naturally *key-major*: many logical
 > collections that all key on the same identity (e.g. a player UUID), and you want the whole
 > entity-root in **one human-readable file** loaded and saved as a unit. One file per key (YAML or
-> indented JSON), durable, zero ops. The trade-offs are the same as local files: **no transactions**,
+> indented JSON), crash-atomic, zero ops. The trade-offs are the same as local files: **no transactions**,
 > **no real index** (full-scan queries), no optimistic-locking enforcement — fine for small or cold
 > datasets and single-server deployments. If you'd rather have one file *per entity* per collection,
 > use [[Local Files]]; for large or write-heavy data, or anything needing ACID, prefer a SQL backend

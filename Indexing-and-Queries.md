@@ -353,7 +353,9 @@ How each backend executes a valid query:
 On the map/scan backends (InMemory, LocalFile, GroupedFile) a query value is **coerced to the hint's
 type** before matching (their lookups compare with `equals`), so `Query.eq("score", 100L)` against an
 `INT`-typed field still matches the stored `Integer 100` — the same result JDBC/BSON give natively on
-SQL/Mongo.
+SQL/Mongo. A **`range` bound of a different numeric type** is likewise handled: a bound wider than the
+field's boxed type (e.g. a `Long` bound on an `INT`-typed field) is compared **numerically** rather than
+throwing, matching SQL `BETWEEN` — so a range that works on SQL keeps working on the scan backends.
 
 ---
 

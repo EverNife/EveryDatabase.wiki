@@ -30,6 +30,13 @@ The EveryDatabase classes themselves are compiled with `--release 8`, so the who
 reflectively at runtime and no-ops when it's absent, so it never drags a logging framework into your
 build. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
+> 📌 **Note** — these version numbers have a **single source of truth**: the build's version catalog
+> (`gradle/libs.versions.toml`). The README's install table is **stamped** from that catalog and
+> **verified** by the build (a `stampDocsVersions` / `verifyDocsVersions` pair), so the numbers there
+> can't drift from what actually ships. This wiki page is maintained by hand (the stamp task doesn't
+> touch the wiki), so if you ever see it disagree with the README, the **catalog/README is
+> authoritative** — this page is what's stale.
+
 > 📌 **Note** — `mysql-connector-j` excludes `protobuf-java` (only the removed X DevAPI referenced it).
 > The MySQL driver is GPLv2 (+ Universal FOSS Exception); this project never bundles it — `core`
 > references it as POM metadata and `libby` downloads it at runtime. Details on [[Distribution Flavors]].

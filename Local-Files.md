@@ -101,13 +101,17 @@ data/
 The filename is `key.toString()` plus the codec's file extension (`.json` / `.yml`). Path-separator
 characters in a key (`/`, `\`, `:`) are sanitised to `_` to prevent directory traversal; to keep
 **one file per key** when two distinct keys would sanitise to the same name, a short hash of the
-original key is appended. The key contract is otherwise the same as everywhere — a stable, unique
-`toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must
+original key is appended. A key long enough to overflow the OS filename/path limit is likewise
+**hash-truncated** — a short prefix plus a stable hash of the full key — so it still maps to exactly
+one file and stays portable across filesystems. The key contract is otherwise the same as everywhere —
+a stable, unique `toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must
 match `^[a-zA-Z][a-zA-Z0-9_]*$`.
 
-> 📌 **Note** — writes are **crash-safe**. Each save goes to a sibling `.tmp` file and is then moved
+> 📌 **Note** — writes are **crash-atomic**. Each save goes to a sibling `.tmp` file and is then moved
 > over the target with `ATOMIC_MOVE` (falling back when the filesystem can't do an atomic move), so
-> a crash mid-write never leaves a truncated entity file — at worst an orphan `.tmp`.
+> a crash mid-write never leaves a truncated entity file — at worst an orphan `.tmp`. This guards
+> against *torn* files, not power loss: the write is **not** fsynced, so if the OS hasn't yet flushed
+> its page cache, the very last save can still be lost on a power cut. Crash-atomic, not durable.
 
 ---
 
@@ -212,8 +216,8 @@ storage.register(new V1_Seed()).migrate().join();
 ## When to pick local files
 
 > 🧭 **Decision** — choose **local files** when you want to read, diff, or hand-edit your data, or
-> have no database server at all. One human-readable file per entity (YAML or pretty JSON), durable,
-> zero ops. The trade-offs: **no transactions**, **no real index** (full-scan queries), no
+> have no database server at all. One human-readable file per entity (YAML or pretty JSON),
+> crash-atomic, zero ops. The trade-offs: **no transactions**, **no real index** (full-scan queries), no
 > optimistic-locking enforcement — fine for small or cold datasets, configuration-like data, and
 > single-server deployments. For large or write-heavy data, or anything needing ACID, prefer a SQL
 > backend or Mongo.

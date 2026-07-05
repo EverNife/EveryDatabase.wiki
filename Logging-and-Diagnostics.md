@@ -138,9 +138,10 @@ cfg.includeKeys(true)          // entity key strings (capped at maxKeysListed, d
 ### Progress reporting
 
 Long-running operations (index backfill, migrations) can emit throttled progress ticks. Tune with one
-call: `progress(enabled, stepPct, throttleMs, minTotal)` — a tick fires when both the percent-step and
-the time-throttle thresholds are met (or on completion), and only for operations at or above `minTotal`
-rows. Defaults: enabled, every 10%, at most one per second, minimum 500 rows.
+call: `progress(enabled, stepPct, throttleMs, minTotal)` — a tick fires when **either** the percent-step
+**or** the time-throttle threshold is crossed (whichever comes first, plus on completion), so `throttleMs`
+acts as a "report at least this often" floor rather than an extra gate. Ticks fire only for operations at
+or above `minTotal` rows. Defaults: enabled, every 10% **or** every 1000ms (whichever first), minimum 500 rows.
 
 ---
 

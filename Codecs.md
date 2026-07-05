@@ -133,7 +133,7 @@ Codec<PlayerData> codec = new JacksonJsonCodec<>(PlayerData.class, mapper);
 
 - **`java.time` + `Optional` modules registered** (`Instant`, `LocalDate`, `Duration`, `Optional<T>`, … just work);
 - **dates as ISO-8601 text**, not numeric epochs;
-- **map entries ordered alphabetically by key** → deterministic, diff-friendly bytes regardless of the `Map` implementation or insertion order;
+- **map entries with a `Comparable` key ordered by key** → deterministic, diff-friendly bytes regardless of the `Map` implementation or insertion order (a map keyed by a **non-`Comparable`** type still serializes fine, just **unordered** — it no longer fails the write);
 - **unknown properties tolerated on read**, so a field removed in newer code doesn't break old stored data.
 
 Three profiles are available via `JacksonConfig`; apply any of them to a JSON **or** YAML mapper
@@ -144,13 +144,13 @@ Three profiles are available via `JacksonConfig`; apply any of them to a JSON **
 | `Instant` / absolute dates | numeric epoch | **ISO-8601 text** | ISO-8601 text |
 | `LocalDate` / `LocalDateTime` | numeric array `[y,m,d,…]` | **ISO-8601 text** | ISO-8601 text |
 | `Duration` | numeric | **ISO-8601 (`PT1M30S`)** | ISO-8601 |
-| Map key order | alphabetical (sorted by key) | alphabetical (sorted by key) | alphabetical (sorted by key) |
+| Map key order | sorted (`Comparable` keys) | sorted (`Comparable` keys) | sorted (`Comparable` keys) |
 | `null` properties | kept | kept | **dropped** |
 | empty `Optional` | kept (as `null`) | kept (as `null`) | **dropped** |
 | Typical use | the shared read contract | **everything** | hot / large collections |
 
-All three share one **frozen read contract** (the modules + tolerate-unknown + the alphabetical map
-ordering). `storageSafe` and `compact` differ *only* in that `compact` omits null/absent properties
+All three share one **frozen read contract** (the modules + tolerate-unknown + the sorted-key map
+ordering for `Comparable` keys). `storageSafe` and `compact` differ *only* in that `compact` omits null/absent properties
 (`JsonInclude.Include.NON_ABSENT`) — same dates, same ordering. That makes them **fully
 interchange-compatible**: any profile reads what any other wrote, so you can switch a collection
 between `storageSafe` and `compact` without migrating data.

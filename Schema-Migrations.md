@@ -77,7 +77,7 @@ The interface surface:
 public interface SchemaAwareStorage extends Storage {
     SchemaAwareStorage register(List<Migration> migrations);
     default SchemaAwareStorage register(Migration... migrations);   // varargs shorthand
-    CompletableFuture<SchemaVersion>     currentVersion();          // latest applied, or none()
+    CompletableFuture<SchemaVersion>     currentVersion();          // lexicographically greatest applied, or none()
     CompletableFuture<List<Migration>>   pending();                 // registered-but-not-applied, in order
     CompletableFuture<Void>              migrate();                  // apply all pending, in order
 }
@@ -119,6 +119,11 @@ applies only the pending entries, and records each success. Query the state with
 SchemaVersion v = schema.currentVersion().join();   // e.g. SchemaVersion{002}, or none() == "0"
 List<Migration> todo = schema.pending().join();     // empty == up to date
 ```
+
+> 📌 **Note** — `currentVersion()` reports the **lexicographically greatest** applied version, not
+> whichever one happened to be applied last. This is consistent across **every** backend, so it's
+> stable even if migrations were applied out of version order (e.g. a lower version registered and run
+> after a higher one). Zero-pad numeric versions so "greatest" matches your intended ordering.
 
 > ⚠️ **Gotcha** — if a migration throws, the runner wraps the exception, **aborts the sequence**, and
 > the returned future completes exceptionally. Migrations *after* the failing one are not applied;
@@ -252,7 +257,9 @@ data fixes.
 > LocalFile, and GroupedFile. **In-Memory** implements it too, but its ledger is ephemeral — it dies
 > with the instance, so a fresh instance re-applies every migration (correct, since data and ledger
 > reset together; the point on InMemory is data-seeding/transform migrations, DDL being meaningless).
-> See [[Choosing a Backend]].
+> The same applies to a **reused** instance: `close()` resets the ephemeral ledger *and* the data
+> together, so a `close()` + `init()` re-applies its registered migrations from `none()` — the
+> registrations survive, only the applied-ledger and data reset. See [[Choosing a Backend]].
 
 ---
 

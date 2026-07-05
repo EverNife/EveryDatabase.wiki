@@ -110,7 +110,9 @@ import br.com.finalcraft.everydatabase.transfer.ErrorPolicy;
 | **`SKIP_EXISTING`** | write entity-by-entity, `exists()`-check each key, skip ones already present | never overwrites existing target data | slower (2 round-trips/entity) |
 
 - **`FAIL_FAST`** is the safest default: it stops the moment anything goes wrong, so a partial,
-  inconsistent target can't silently form. The report carries exactly one `TransferError`.
+  inconsistent target can't silently form. The report carries **exactly one** `TransferError` — even
+  with `verifyCounts(true)` (the default), the aborted collection is excluded from the count
+  verification, so the original failure isn't shadowed by a redundant count-mismatch error.
 - **`CONTINUE`** is "best effort, inspect afterwards." All failures land in `report.errors()`;
   `report.success()` is `false` if *any* error was recorded.
 - **`SKIP_EXISTING`** is the **non-destructive merge** mode. It abandons the batch path and writes one

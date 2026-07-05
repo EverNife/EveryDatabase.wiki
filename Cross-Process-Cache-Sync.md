@@ -290,6 +290,11 @@ unrelated apps (or prod + staging) share one Redis/Valkey and both keep the defa
 reach B. Give each app its own channel with `.channel("myapp:changes")` / `config.withChannel(...)` when
 you share a server.
 
+> 📌 **Note** — a **malformed or foreign payload** on the channel (e.g. an unrelated app publishing to a
+> colliding channel) is **surfaced to your error handler** (`onError(...)` / counted in `parseFailures()`),
+> not dropped silently. So a channel collision is **observable** — if you see parse failures climbing,
+> something else is publishing to your channel; give the app its own `.channel(...)`.
+
 ### Automatic fallback to polling
 
 If the transport drops (server unreachable), `CacheSync` **falls back to version polling** until it
@@ -360,6 +365,11 @@ CacheSyncStats st = cacheSync.stats();
 st.signalsReceived(); st.signalsApplied(); st.signalsSkippedOwnOrigin();
 st.signalsUnmapped(); st.parseFailures();
 ```
+
+> 📌 **Note** — while a transport's push is live, `mode()` (and `stats()`) report **`TRANSPORT_PUSH`**.
+> `TRANSPORT_FALLBACK_POLL` shows up **only** once the sync has actually fallen back to polling on a
+> transport drop — not when fallback is merely disabled or the transport hasn't reported connectivity
+> yet. So `TRANSPORT_PUSH` is the steady state of a wired-and-connected transport.
 
 Register a `CacheSyncObserver` to be notified on transitions (e.g. log "transport down → fallback"):
 

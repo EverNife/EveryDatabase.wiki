@@ -87,6 +87,11 @@ A few rows deserve a footnote:
   **InMemory** push; **MySQL/MariaDB, H2, local files, and grouped files** have no push feed and use
   **version polling** instead — same `CacheSync` API, just a poll interval. This is independent of (and
   complementary to) optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
+- **Persistence** — "Durable" here means the data survives a process restart (as opposed to the
+  ephemeral in-memory store). For the **file backends**, that durability is **crash-atomic, not
+  fsync-durable**: the `.tmp` + `ATOMIC_MOVE` write never leaves a torn file, but it isn't fsynced, so
+  the very last write can still be lost on a power cut before the OS flushes. See [[Local Files]] /
+  [[Grouped Files]].
 
 ---
 

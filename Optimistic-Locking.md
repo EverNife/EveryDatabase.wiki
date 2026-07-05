@@ -126,6 +126,10 @@ For any pair of accessors, including ones that don't match the `Versioned` inter
 
 Signature: `Builder<K,V> version(Function<V, Long> getter, BiConsumer<V, Long> setter)`.
 
+> 📌 **Note** — a `null` `Long` from the getter reads as **version 0**, exactly like the
+> `@OptimisticLock` path: a never-persisted entity whose version field is still `null` inserts at
+> version 0. You don't need to pre-initialize the field.
+
 ---
 
 ## Validation rules (all enforced at `build()`)
@@ -196,7 +200,7 @@ Not every backend enforces the version check. Where it isn't enforced, a version
 | **MySQL / MariaDB** | ✅ | `lock_version` column; conflicting update → `OptimisticLockException` |
 | **PostgreSQL** | ✅ | same as MySQL/MariaDB |
 | **MongoDB** | ✅ | enforced; a first-insert race surfaces as `OptimisticLockException` too (never a raw `MongoWriteException`) |
-| **H2** | ❌ *(opts out by design)* | silently degrades to plain upsert; `H2SqlRepository.supportsVersioning()` returns `false` |
+| **H2** | ❌ *(opts out by design, in every mode)* | silently degrades to plain upsert **in any mode, including TCP/server**; `H2SqlRepository.supportsVersioning()` returns `false` |
 | **Local Files** | ❌ | plain upsert |
 | **Grouped Files** | ❌ | plain upsert |
 | **In-Memory** | ❌ | plain upsert |
