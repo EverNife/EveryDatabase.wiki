@@ -44,10 +44,10 @@ There are six levels, least to most verbose:
 OFF(0) < ERROR(1) < WARN(2) < INFO(3) < DEBUG(4) < TRACE(5)
 ```
 
-The factory default threshold is **`WARN`**, so `INFO`/`DEBUG`/`TRACE` events stay silent and only
-warnings and failures surface. The key invariant: **`ERROR` always emits** — even on a topic set to
-`OFF`. No configuration can silence a failure. That's the "floor": you can dial routine chatter up or
-down freely, but errors are guaranteed visible.
+The factory default threshold is **`WARN`**, so `INFO`/`DEBUG`/`TRACE` stay silent and only warnings
+and failures surface. The key invariant: **`ERROR` always emits** — even on a topic set to `OFF`. No
+configuration can silence a failure. That's the "floor": dial routine chatter up or down freely, but
+errors stay visible.
 
 | Level | When it fires |
 |---|---|
@@ -117,7 +117,8 @@ StorageLogConfig cfg = StorageLogConfig.defaults()                // WARN global
 ### Privacy flags (all default `false`)
 
 Log lines carry counts, durations, collection names, and index/migration metadata — **never entity
-content** — unless you opt in. These are local-debugging switches, not for production with sensitive data:
+content** — unless you opt in. These are local-debugging switches, not for production with sensitive
+data:
 
 ```java
 cfg.includeKeys(true)          // entity key strings (capped at maxKeysListed, default 10)
@@ -138,10 +139,11 @@ cfg.includeKeys(true)          // entity key strings (capped at maxKeysListed, d
 ### Progress reporting
 
 Long-running operations (index backfill, migrations) can emit throttled progress ticks. Tune with one
-call: `progress(enabled, stepPct, throttleMs, minTotal)` — a tick fires when **either** the percent-step
-**or** the time-throttle threshold is crossed (whichever comes first, plus on completion), so `throttleMs`
-acts as a "report at least this often" floor rather than an extra gate. Ticks fire only for operations at
-or above `minTotal` rows. Defaults: enabled, every 10% **or** every 1000ms (whichever first), minimum 500 rows.
+call: `progress(enabled, stepPct, throttleMs, minTotal)` — a tick fires when **either** the
+percent-step **or** the time-throttle threshold is crossed (whichever first, plus on completion), so
+`throttleMs` is a "report at least this often" floor, not an extra gate. Ticks fire only for
+operations at or above `minTotal` rows. Defaults: enabled, every 10% **or** 1000ms (whichever first),
+minimum 500 rows.
 
 ---
 
@@ -179,16 +181,16 @@ immediately. `setStorageLogConfig(...)` replaces it wholesale (the dispatcher re
 
 ## Where the lines go — `StorageLogSinks`
 
-A `StorageLogSink` is the destination. The default config uses `StorageLogSinks.auto()`, which resolves
-its target **per event**, in this order:
+A `StorageLogSink` is the destination. The default config uses `StorageLogSinks.auto()`, which
+resolves its target **per event**, in this order:
 
 1. **A host sink** installed via `StorageLogSinks.installDefault(...)`, if any.
 2. **SLF4J**, if `org.slf4j.LoggerFactory` is on the classpath (detected reflectively — no
    `NoClassDefFoundError` when absent). Loggers are named `everydatabase.<topic>`.
 3. **No-op** (silent) otherwise.
 
-So the library never *requires* a logging framework: with SLF4J present it just works; without it, it's
-quiet. A host application installs its own bridge once, globally:
+So the library never *requires* a logging framework: with SLF4J present it just works; without it,
+it's quiet. A host application installs its own bridge once, globally:
 
 ```java
 // e.g. a Bukkit plugin routing storage logs to its own logger:
@@ -220,9 +222,9 @@ Other ready-made sinks for tests or custom routing: `noop()`, `stdout()` (one li
 ## `event.format()` — the rendered line
 
 Each `StorageLogEvent` renders to a single human-readable line via `format()` (also its `toString()`).
-The event also exposes structured fields if you want to route programmatically: `backend()`, `op()`,
-`level()`, `topic()`, `collection()`, `affected()`, `total()`, `percent()`, `durationMs()`, `keys()`,
-`value()`, `detail()`, and `error()`.
+It also exposes structured fields for programmatic routing: `backend()`, `op()`, `level()`, `topic()`,
+`collection()`, `affected()`, `total()`, `percent()`, `durationMs()`, `keys()`, `value()`, `detail()`,
+and `error()`.
 
 Sample formatted lines:
 

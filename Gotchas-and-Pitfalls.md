@@ -80,13 +80,13 @@ file backend (LocalFile or GroupedFile). → [[Codecs]]
 ## 5. Keys persist by `toString()`, capped at 255 chars
 
 A key is persisted by its **`toString()`** (the SQL primary key, the Mongo unique index, the LocalFile
-filename) and matched by `equals`/`hashCode` (InMemory and the manager cache). So a key type must have a
+filename) and matched by `equals`/`hashCode` (InMemory and the manager cache). A key type must have a
 **stable, unique `toString()` of at most 255 characters** and value-based `equals`/`hashCode`. `UUID`,
 `String`, `Long`, `Integer`, and `record`s qualify; a plain object with the default identity
 `Object.toString()` does **not**.
 
-An oversized key isn't silently truncated — `save`/`saveAll` reject it: the returned future completes
-exceptionally with `IllegalArgumentException`, before the key reaches storage.
+An oversized key isn't silently truncated — `save`/`saveAll` reject it with a future that completes
+exceptionally (`IllegalArgumentException`) before the key reaches storage.
 
 → [[Entities, Keys & Collections|Entities-Keys-and-Collections]]
 
@@ -195,12 +195,11 @@ iterate `report.errors()` — a successfully-completed future does not mean a su
 
 ## 15. A write-back dirty flag that gets persisted comes back wrongly "dirty"
 
-A dirty-trackable entity's dirty flag (whether backing `IDirtyable` or annotated with `@DirtyFlag`) is
-in-memory bookkeeping, not state. It **must** be `transient` /
-`@JsonIgnore` so it never reaches the backend; if it is serialized, a decoded entity can come back
-already marked dirty and trigger a spurious re-save (or pin a fresh cell against reloads). A plain
-entity is never affected — but the moment you opt in, audit that the flag is
-excluded from the codec.
+A dirty-trackable entity's dirty flag (backing `IDirtyable` or annotated with `@DirtyFlag`) is
+in-memory bookkeeping, not state. It **must** be `transient` / `@JsonIgnore` so it never reaches the
+backend; if serialized, a decoded entity comes back already marked dirty and triggers a spurious
+re-save (or pins a fresh cell against reloads). Plain entities are unaffected — but the moment you opt
+in, audit that the flag is excluded from the codec.
 
 → [[Cache Policies & Freshness|Cache-Policies-and-Freshness]]
 
@@ -260,12 +259,11 @@ concurrent-write conflict; if that matters, reconcile explicitly rather than rel
 ## 20. Cache-sync polling catches only deletes without versioning — and Postgres `NOTIFY` is lossy
 
 [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] has two sharp edges. On a **poll** backend
-(MySQL/MariaDB, H2, LocalFile, GroupedFile) `PollingCacheSync` detects an in-place *update* only when the
-descriptor is **versioned** (`@OptimisticLock`); a non-versioned descriptor — and **H2/LocalFile/GroupedFile**,
-which don't enforce `lock_version` — report version `0` for every key, so polling there catches **deletes
-only**. And the
-**PostgreSQL** push transport (`LISTEN/NOTIFY`) is **fire-and-forget**: an instance disconnected during a
-`NOTIFY` misses that event.
+(MySQL/MariaDB, H2, LocalFile, GroupedFile) `PollingCacheSync` detects an in-place *update* only when
+the descriptor is **versioned** (`@OptimisticLock`); a non-versioned descriptor — and
+**H2/LocalFile/GroupedFile**, which don't enforce `lock_version` — report version `0` for every key, so
+polling there catches **deletes only**. And the **PostgreSQL** push transport (`LISTEN/NOTIFY`) is
+**fire-and-forget**: an instance disconnected during a `NOTIFY` misses that event.
 
 > ⚠️ **Gotcha** — always keep a `CachePolicy.ttl(...)` as the safety net under cache sync, and use a
 > **versioned** descriptor if you need updates (not just deletes) to propagate on a poll backend.

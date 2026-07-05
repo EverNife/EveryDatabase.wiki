@@ -1,10 +1,9 @@
 # Choosing a Backend
 
 **What this page covers:** the full capability matrix across all seven backends (transactions,
-schema migrations, secondary indexes, optimistic locking, persistence), a decision guide for
-picking one, and how each backend stores your data at rest. The whole point of EveryDatabase is
-that this is a **deployment choice, not an architectural one** — your data-access code is identical
-across all of them.
+schema migrations, secondary indexes, optimistic locking, persistence), a decision guide, and how
+each backend stores your data at rest. The whole point is that this is a **deployment choice, not an
+architectural one** — your data-access code is identical across all of them.
 
 > 📌 **Note** — every factory below returns a `Storage` whose API is identical. Switching backends
 > is a one-line change at construction; everything from `storage.repository(...)` onward stays the
@@ -84,14 +83,12 @@ A few rows deserve a footnote:
 - **Change feed** ([[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]) is the `changefeed.ChangeFeedStorage`
   capability — a backend-native **push** of "entity X changed" so the manager's `CacheSync` can
   invalidate other instances' caches. **Mongo** (Change Streams), **PostgreSQL** (`LISTEN/NOTIFY`), and
-  **InMemory** push; **MySQL/MariaDB, H2, local files, and grouped files** have no push feed and use
-  **version polling** instead — same `CacheSync` API, just a poll interval. This is independent of (and
-  complementary to) optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
-- **Persistence** — "Durable" here means the data survives a process restart (as opposed to the
-  ephemeral in-memory store). For the **file backends**, that durability is **crash-atomic, not
-  fsync-durable**: the `.tmp` + `ATOMIC_MOVE` write never leaves a torn file, but it isn't fsynced, so
-  the very last write can still be lost on a power cut before the OS flushes. See [[Local Files]] /
-  [[Grouped Files]].
+  **InMemory** push; the rest use **version polling** — same `CacheSync` API, just a poll interval.
+  Complementary to optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
+- **Persistence** — "Durable" means the data survives a process restart (unlike the ephemeral
+  in-memory store). For the **file backends**, that durability is **crash-atomic, not fsync-durable**:
+  the `.tmp` + `ATOMIC_MOVE` write never leaves a torn file, but it isn't fsynced, so the very last
+  write can still be lost on a power cut before the OS flushes. See [[Local Files]] / [[Grouped Files]].
 
 ---
 
@@ -115,11 +112,10 @@ queryable in standard DB tooling wherever the engine supports it:
 > [[Grouped Files]] — are the only ones that accept a non-JSON codec such as `JacksonYamlCodec`. See
 > [[Codecs]].
 
-Index values get their own materialized column/field where a real index exists: SQL and Mongo store
-a `_idx_<field>` column/field populated at save time with a real B-tree behind it; in-memory keeps a
-`Map<value, Set<key>>`; the file backends (local files and grouped files) store nothing extra and
-scan. TIMESTAMP index fields are stored as native date types in SQL columns for readability but
-compared as epoch-millis everywhere.
+Index values get a materialized column/field where a real index exists: SQL and Mongo store a
+`_idx_<field>` populated at save time with a B-tree behind it; in-memory keeps a `Map<value,
+Set<key>>`; the file backends store nothing extra and scan. TIMESTAMP index fields use native date
+types in SQL columns for readability but compare as epoch-millis everywhere.
 
 ---
 

@@ -1,8 +1,8 @@
 # Glossary
 
 **What this page covers:** the EveryDatabase vocabulary — the terms that recur across the guide, each
-with a one-paragraph definition and a link to the page that uses it in anger. Skim it when a word on
-another page is unfamiliar.
+with a one-paragraph definition and a link to the page that uses it. Skim it when a word on another
+page is unfamiliar.
 
 > 📌 **Note** — definitions are teaching paraphrases. The Javadoc on each type is the precise contract.
 
@@ -117,9 +117,9 @@ Registered in a `RefRegistry`. → [[Caching Managers]]
 
 ### Identity map
 
-The manager's guarantee that one key maps to one live instance for that instance's lifetime — every
+The manager's guarantee that one key maps to one live instance for the manager's lifetime — every
 resolve of the same key hands back the *same* object, so an in-place update is visible to all holders.
-This is distinct from the core's stateless repositories, where each `find` returns a fresh instance. →
+Distinct from the core's stateless repositories, where each `find` returns a fresh instance. →
 [[Caching Managers]]
 
 ### Cell (`CacheEntry`)
@@ -181,9 +181,9 @@ each event to the right manager's `invalidate`/`evict`. → [[Cross-Process Cach
 
 ### Polling cache sync (`PollingCacheSync`)
 
-The **pull** counterpart for backends without a push feed (MySQL/MariaDB). On an interval it reads the
-current `lock_version` of each manager's *cached* keys via `Repository.versions(...)` and invalidates on
-a version bump / evicts on a backend delete. Update detection needs a versioned descriptor
+The **pull** counterpart for backends without a push feed. On an interval it reads the current
+`lock_version` of each manager's *cached* keys via `Repository.versions(...)` and invalidates on a
+version bump / evicts on a backend delete. Update detection needs a versioned descriptor
 (H2/LocalFile/GroupedFile report `0`, so polling there catches only deletes). →
 [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 

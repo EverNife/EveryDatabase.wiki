@@ -57,10 +57,10 @@ is rejected up front, never silently truncated. → [[Entities, Keys & Collectio
 **Cause.** A version mismatch: another writer updated the entity since you loaded it. The stored
 `lock_version` didn't match the one you carried.
 
-**Fix.** This is the system working — reload the current entity, re-apply your change, and save again.
-With the manager, `saveAndCache(...)` auto-evicts the stale cache entry on conflict so the next read
-reloads. If you *never* expect to see it, check the backend: H2, LocalFile, GroupedFile, and InMemory
-don't enforce versioning. → [[Optimistic Locking]]
+**Fix.** This is the system working — reload the entity, re-apply your change, and save again. With the
+manager, `saveAndCache(...)` auto-evicts the stale cache entry on conflict so the next read reloads. If
+you *never* see it, check the backend: H2, LocalFile, GroupedFile, and InMemory don't enforce
+versioning. → [[Optimistic Locking]]
 
 ---
 
@@ -128,26 +128,26 @@ startup. → [[Caching Managers]]
 ### How do I let one plugin reference another plugin's entities?
 
 Register the **shared** entity in a common **parent** registry, and make each plugin's registry a child
-of it (`new RefRegistry(parent)`). Resolution checks the child locally first, then falls back up the
-chain — so a child `Ref` resolves the parent's published types while the plugin keeps its own entities
-private. `register(...)`/`manager(...)` stay local, so the parent is the single home of the shared type.
+of it (`new RefRegistry(parent)`). Resolution checks the child first, then falls back up the chain — so
+a child `Ref` resolves the parent's published types while the plugin keeps its own entities private.
+`register(...)`/`manager(...)` stay local, so the parent is the single home of the shared type.
 → [[One Entity, Many Databases|One-Entity-Many-Databases]]
 
 ### How do I mutate an entity in memory and save it later in a batch?
 
-Make the entity dirty-trackable - either implement `IDirtyable`
+Make the entity dirty-trackable — implement `IDirtyable`
 (`isDirty()`/`markClean()`/`markDirty()`) or annotate a `boolean` field with `@DirtyFlag` (pick one,
 not both). Use `seedIfAbsent(key, value)` to cache a default without I/O, mutate the cached instance
-and flag it dirty, and persist the whole set in one batch with `manager.flushDirty()` (e.g. on a
-periodic tick or logout) — it returns a `BatchSaveReport`. A dirty cell is always served and never reloaded over, so the in-memory change isn't
-lost. → [[Caching Managers]]
+and flag it dirty, then persist the whole set in one batch with `manager.flushDirty()` (e.g. on a
+periodic tick or logout) — it returns a `BatchSaveReport`. A dirty cell is always served and never
+reloaded over, so the in-memory change isn't lost. → [[Caching Managers]]
 
 ### A change in another process isn't visible in my cache. Why?
 
 A local in-memory cache only sees its *own* writes. Wire **`CacheSync`** to fix it: it turns another
 instance's write into a local `invalidate`/`evict` via a backend change feed (Mongo/Postgres) or
 version polling (MySQL/MariaDB) — `CacheSync.attach(storage).pollEvery(d).bind(manager).start()`. Keep a
-`CachePolicy.ttl(...)` as the safety net for a dropped/missed event. Optimistic locking guards *write*
+`CachePolicy.ttl(...)` as the safety net for a dropped event. Optimistic locking guards *write*
 staleness, not *read* staleness. → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 
 ### My data didn't transfer but no exception was thrown. Where do I look?

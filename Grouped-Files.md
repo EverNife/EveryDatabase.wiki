@@ -2,11 +2,11 @@
 
 **What this page covers:** opening the grouped-file backend with `Storages.createGroupedFile`, the
 **key-major** on-disk layout (**one file per key**, holding every collection that shares that key —
-the inverse of [[Local Files]]' one-file-per-entity layout), why it's ideal for
-"everything about one entity-root in one file" workloads, the fact that — like local files — it
-accepts a **JSON *or* YAML codec**, how queries work as a **correct-but-slow full scan** (no real
-index, yet still validating index declarations), crash-safe **atomic writes**, and the two things it
-*can't* do — **no transactions**, no index acceleration.
+the inverse of [[Local Files]]' one-file-per-entity layout), why it's ideal for "everything about one
+entity-root in one file" workloads, the fact that — like local files — it accepts a **JSON *or* YAML
+codec**, how queries work as a **correct-but-slow full scan** (no real index, yet still validating
+index declarations), crash-safe **atomic writes**, and the two things it *can't* do — **no
+transactions**, no index acceleration.
 
 > 📌 **Note** — switching to grouped files is a one-line change at construction. From
 > `storage.repository(...)` onward your code is identical to every other backend. See
@@ -69,8 +69,8 @@ new GroupedFileConfig(Paths.get("playerdata"));
 |---|---|---|
 | `baseDirectory` | `Path` | root directory; each **key** becomes one file directly under it |
 
-There is no pretty-print or fsync knob here (unlike [[Local Files]]): the container format follows the
-codec (below), and JSON output is always indented for readability.
+There are no formatting knobs: the container format follows the codec (below), and JSON output is
+always indented for readability.
 
 ---
 
@@ -105,14 +105,14 @@ Collections only co-locate when they share the same key space (the same `key.toS
 > 🧭 **When this shines** — a player whose data is spread across many logical collections, loaded on
 > join and persisted on quit as a **single** read/write per key. One file is the whole entity-root.
 
-The filename is the sanitized key plus the codec's extension (`.yml` / `.json`). Path-separator
-characters, case-differing names on case-insensitive filesystems, reserved Windows device names, and a
-key long enough to overflow the OS filename/path limit are all handled by `FileKeyNames.safeStem` (a
-stable hash suffix is appended — and an over-long stem is hash-truncated to a short prefix plus that
-hash — so it stays **one file per key** and portable, and the file **and** its per-key lock always
-collide-or-not together). The key contract is otherwise the same as everywhere —
-a stable, unique `toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]].
-Collection names must match `^[a-zA-Z][a-zA-Z0-9_]*$`.
+The filename is the sanitized key plus the codec's extension (`.yml` / `.json`). `FileKeyNames.safeStem`
+handles path separators, case-differing names on case-insensitive filesystems, reserved Windows device
+names, and over-long keys: it appends a stable hash suffix (hash-truncating an over-long stem to a
+short prefix plus that hash), so distinct keys stay **one file per key**, portable, with the file and
+its per-key lock always colliding-or-not together. The key contract is otherwise the usual one —
+a stable, unique `toString()` of **≤ 255 characters** — see
+[[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must match
+`^[a-zA-Z][a-zA-Z0-9_]*$`.
 
 > 📌 **Note** — writes are **crash-atomic**. Each save is a read-modify-write of the whole key file,
 > guarded by a per-key write lock (shared storage-wide so two collections of the same key never lose
@@ -200,10 +200,10 @@ existing keys (like H2), so it degrades to plain upsert. See [[Optimistic Lockin
 
 Unlike transactions, migrations work. `GroupedFileStorage` implements `schema.SchemaAwareStorage`;
 applied versions are tracked in a reserved `_schema/migrations.json` ledger under the base directory,
-and migrations are **forward-only**. The ledger lives in its own `_schema/` sub-directory so it can
-never collide with a key file, and the ledger itself is written atomically (`.tmp` + move) — a
-truncated ledger would read back as "nothing applied" and re-run every migration over already-migrated
-data. Extend `GroupedFileMigration` and override `executeOnStorage(GroupedFileStorage)`:
+and migrations are **forward-only**. The ledger lives in its own `_schema/` sub-directory (never
+collides with a key file) and is written atomically (`.tmp` + move) — a truncated ledger would read
+back as "nothing applied" and re-run every migration over already-migrated data. Extend
+`GroupedFileMigration` and override `executeOnStorage(GroupedFileStorage)`:
 
 ```java
 import br.com.finalcraft.everydatabase.modules.groupedfile.GroupedFileMigration;
@@ -257,7 +257,7 @@ changes, source untouched.
 ## See also
 
 - [[Choosing a Backend]] — the capability matrix and data-at-rest formats across all backends.
-- [[Local Files]] — the collection-major sibling (one file per entity), and its `prettyPrint`/fsync knobs.
+- [[Local Files]] — the collection-major sibling (one file per entity).
 - [[Quick Start]] — the minimal describe → open → use → close round-trip.
 - [[The Async API]] — the `CompletableFuture` model every call shares.
 - [[Codecs]] — `JacksonYamlCodec` (file backends only) vs the JSON-required backends.

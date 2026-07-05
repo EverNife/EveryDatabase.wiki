@@ -1,11 +1,10 @@
 # Cache Policies & Freshness
 
 **What this page covers:** how the manager decides whether a cached entry is still good enough to
-serve. The core split is **freshness vs capacity** — `CachePolicy` (always / TTL / noCache,
-per-read and per-reference overridable) governs *freshness*; `CacheOptions.maxSize` (LRU) governs
-*capacity*, and the two live in different types on purpose. We also cover `@RefPolicy` (per-field
-freshness override) and the memory note that strong references make `purgeExpired()` matter. This
-deepens the [[Caching & References|Caching-and-References]] overview.
+serve. The core split is **freshness vs capacity** — `CachePolicy` (always / TTL / noCache, per-read
+and per-reference overridable) governs *freshness*; `CacheOptions.maxSize` (LRU) governs *capacity*,
+in different types on purpose. Also `@RefPolicy` (per-field override) and why strong references make
+`purgeExpired()` matter. This deepens the [[Caching & References|Caching-and-References]] overview.
 
 > 📌 **Note** — these types live in the optional `everydatabase-manager` add-on, under
 > `…manager.cache`. They configure a [[Caching Manager|Caching-Managers]].
@@ -42,10 +41,9 @@ This is the single most important design decision in the cache layer:
 | **Freshness** — may I serve this entry, or must I reload? | `CachePolicy` | per **read** | ✅ yes |
 | **Capacity** — how many entries may live in the store? | `CacheOptions.maxSize` | per **store** | ❌ no |
 
-They're kept apart because they have different scopes: a *policy* is evaluated per read and one
-reference can be stricter than another, but `maxSize` is a property of the shared store — you can't
-give one reference its own size bound. So **TTL is a per-read knob; `maxSize` is a manager knob.**
-Mixing them onto one type would be incoherent.
+They have different scopes: a *policy* is evaluated per read and one reference can be stricter than
+another, but `maxSize` is a property of the shared store — no reference gets its own size bound. So
+**TTL is a per-read knob; `maxSize` is a manager knob.** Mixing them onto one type would be incoherent.
 
 ---
 
@@ -76,17 +74,16 @@ when the policy comes from an admin-editable file.
 ### A dirty write-back cell overrides the policy ("dirty wins")
 
 A dirty-trackable value (it implements `IDirtyable` or carries a `@DirtyFlag`-annotated
-`transient`/`@JsonIgnore` dirty flag, so plain entities are unaffected) changes how freshness is evaluated for *its* cell:
-**while `isDirty()` is true, the cached cell is always served and never reloaded — the freshness policy
-is bypassed.** Concretely, for a dirty cell:
+`transient`/`@JsonIgnore` dirty flag; plain entities are unaffected) changes freshness for *its* cell:
+**while `isDirty()` is true, the cell is always served and never reloaded — the freshness policy is
+bypassed.** For a dirty cell:
 
-- a **`ttl(...)`** window that has elapsed does **not** reload it;
+- an elapsed **`ttl(...)`** window does **not** reload it;
 - **`invalidate(key)`** does **not** drop it;
 - even a per-read or `@RefPolicy(noCache = true)` **`noCache`** override does **not** reload over it.
 
-The point is that **local, unflushed changes win over the freshness policy** — a reload can never throw
-away an edit you haven't persisted yet. Once the cell is flushed and `markClean()`'d, the policy applies
-normally again.
+**Local, unflushed changes win over the freshness policy** — a reload can never throw away an edit you
+haven't persisted yet. Once the cell is flushed and `markClean()`'d, the policy applies normally again.
 
 > 📌 **Note** — this is what makes **TTL safe on a mutable entity**. Before write-back, a `ttl(...)` on a
 > set you also mutate locally could reload a cell out from under an unsaved edit; with a write-back
@@ -179,13 +176,13 @@ The annotation maps to a `CachePolicy`, baked into the `Ref` by the deserializer
 
 ### The override changes the *verdict*, not the value
 
-The crucial property: a per-reference override only changes whether *this* reference is willing to
-reuse what's cached — it never forks the identity map. The `CacheEntry` (value + `loadedAt`) stays
-**shared**, one instance for everyone. A stricter reference may consider the shared entry stale and
-trigger a reload, which refreshes the entry for **all** consumers — never staler, possibly fresher.
+A per-reference override only changes whether *this* reference will reuse what's cached — it never
+forks the identity map. The `CacheEntry` (value + `loadedAt`) stays **shared**, one instance for
+everyone. A stricter reference may consider the shared entry stale and trigger a reload, refreshing it
+for **all** consumers — never staler, possibly fresher.
 
-The one exception is `noCache`: because its `cacheable()` is false, that reference loads and returns
-the value *without* populating or touching the shared entry — a true bypass.
+The one exception is `noCache`: its `cacheable()` is false, so that reference loads and returns the
+value *without* touching the shared entry — a true bypass.
 
 ### Runtime equivalent
 

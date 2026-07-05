@@ -1,11 +1,11 @@
 # Caching Managers
 
-**What this page covers:** the `CachingManager<K, V>` — the cache-backed façade that sits in front
-of one core `Repository`, owns an in-memory **identity map** (one live instance per key), and is the
-`RefResolver` a `Ref` resolves through. We cover the full method surface, the cell / stamp /
-tombstone model that makes concurrent reads and writes safe, write-through, the N+1 antidote
-(`getAll`), and how to create one (`RefRegistry.manager` vs subclassing). This deepens the
-[[Caching & References|Caching-and-References]] overview — read that first.
+**What this page covers:** the `CachingManager<K, V>` — the cache-backed façade in front of one core
+`Repository`, owning an in-memory **identity map** (one live instance per key) and acting as the
+`RefResolver` a `Ref` resolves through. Covers the full method surface, the cell / stamp / tombstone
+model that makes concurrent reads and writes safe, write-through and write-back, the N+1 antidote
+(`getAll`), and how to create one. This deepens the [[Caching & References|Caching-and-References]]
+overview — read that first.
 
 > 📌 **Note** — `CachingManager` lives in the optional `everydatabase-manager` add-on. A manager is
 > *the cache*; a `Ref` is just *the pointer* (see [[Typed References (Ref)|Typed-References]]). One manager per
@@ -44,10 +44,9 @@ Everything async returns a `CompletableFuture`; `.join()` is shown for brevity. 
 ## What a manager *is*
 
 A `CachingManager<K, V>` wraps exactly one `Repository<K, V>` (obtained from the `Storage` for its
-descriptor) and adds an in-memory cache with **identity-map** semantics: for as long as a key stays
-cached, the manager hands out the **same instance**. It implements `RefResolver<K, V>`, which is the
-contract a `Ref` looks up in its registry. Construction self-registers it (keyed by the entity type)
-in the `RefRegistry` you pass.
+descriptor) and adds an in-memory cache with **identity-map** semantics: while a key stays cached, the
+manager hands out the **same instance**. It implements `RefResolver<K, V>` — the contract a `Ref`
+looks up in its registry — and self-registers (keyed by the entity type) in the `RefRegistry` you pass.
 
 ```java
 public class CachingManager<K, V> implements RefResolver<K, V> {
@@ -115,7 +114,7 @@ CompletableFuture<Optional<Guild>>  fut = guilds.resolve(guildId);           // 
 CompletableFuture<Optional<Guild>> futP = guilds.resolve(guildId, policy);   // ...with a policy override
 ```
 
-These are the same `peek`/`resolve` a `Ref` calls — a `Ref` just supplies the key it holds. `peek`
+These are the same `peek`/`resolve` a `Ref` calls — the `Ref` just supplies the key it holds. `peek`
 never does I/O and returns empty on a miss/stale; `resolve` serves a fresh hit or loads-and-caches.
 
 ### `getAll` — the N+1 antidote
@@ -132,8 +131,9 @@ List<Guild> loaded  = guilds.getAll(guildIds).join();   // partial cache hits + 
 public CompletableFuture<List<V>> getAll(Collection<K> keys);
 ```
 
-Misses are loaded and cached (their cells updated in place); the result order is not significant. A
-`noCache` default policy turns `getAll` into a plain batched fetch that doesn't populate the cache.
+Misses are loaded and cached (cells updated in place); result order is not significant, and the list
+never contains a null (a key deleted under the load is simply absent). A `noCache` default policy
+turns `getAll` into a plain batched fetch that doesn't populate the cache.
 
 ### `preloadAll` — mirror a hot set
 
@@ -250,21 +250,20 @@ plus `cacheSync.mode()`); see [[Cross-Process Cache Sync|Cross-Process-Cache-Syn
 
 ## The identity map: cells, stamps, and tombstones
 
-This is the model that makes concurrent reads and writes safe. The working mental model:
+This is the model that makes concurrent reads and writes safe:
 
-- **Cell.** Each key maps to a stable `CacheEntry` *cell* for its cache lifetime. A `Ref` memoizes
-  this cell (see [[Typed References (Ref)|Typed-References]]). What is stable is the **cell**, not necessarily the
-  value instance.
-- **In-place updates.** A write or reload swaps the value **inside** the same cell rather than
-  replacing the cell — which is exactly why a memoized `Ref` sees new values without re-resolving.
-- **Stamps.** Every publish (write or reload) carries a monotonic stamp. A slower in-flight reload
-  can never regress a newer write: the stale value loses the stamp comparison and is discarded.
-- **Cold-miss convergence.** Concurrent cold misses for the same key converge on **one** instance
-  (the first installed cell wins, keep-first) — they never each install their own copy.
-- **Tombstones.** A `deleteAndEvict` leaves a stamp-ordered **tombstone** in the slot. A slower
-  reload that read the entity *before* the delete can't resurrect it (same stamp guard). The
-  tombstone is cleared by a later re-save (which resurrects the entity), by `purgeExpired()`, or by
-  LRU eviction.
+- **Cell.** Each key maps to a stable `CacheEntry` *cell* for its cache lifetime; a `Ref` memoizes
+  this cell (see [[Typed References (Ref)|Typed-References]]). What's stable is the **cell**, not
+  necessarily the value instance.
+- **In-place updates.** A write or reload swaps the value **inside** the same cell — which is why a
+  memoized `Ref` sees new values without re-resolving.
+- **Stamps.** Every publish carries a monotonic stamp. A slower in-flight reload can never regress a
+  newer write: the stale value loses the stamp comparison and is discarded.
+- **Cold-miss convergence.** Concurrent cold misses for one key converge on **one** instance (the
+  first installed cell wins, keep-first) — never one copy each.
+- **Tombstones.** A `deleteAndEvict` leaves a stamp-ordered **tombstone** in the slot, so a slower
+  reload that read the entity *before* the delete can't resurrect it. Cleared by a later re-save
+  (which resurrects the entity), by `purgeExpired()`, or by LRU eviction.
 
 ```mermaid
 flowchart LR
@@ -281,11 +280,10 @@ flowchart LR
 
 ## Write-back
 
-The default behaviour is **write-through**: every mutation goes to the backend via `saveAndCache`
-before it is visible. **Write-back** is the opt-in alternative - mutate the cached instance in
-memory, then flush the accumulated changes in one batch later. An entity opts in **one of two ways**
-(pick one, never both - the same alternative split as `Versioned` vs `@OptimisticLock` for locking);
-nothing else changes for entities that opt into neither.
+The default is **write-through**: every mutation goes to the backend via `saveAndCache` before it is
+visible. **Write-back** is the opt-in alternative — mutate the cached instance in memory, then flush
+the accumulated changes in one batch later. An entity opts in **one of two ways** (pick one, never
+both — the same split as `Versioned` vs `@OptimisticLock` for locking).
 
 **1. Implement `IDirtyable`** - the explicit three-method contract:
 
@@ -329,20 +327,18 @@ public class Account {
 ```
 
 The field must be `boolean`/`Boolean`, non-static, non-final, and at most one per entity (a `Boolean`
-that is still `null` reads as not-dirty). Combining `@DirtyFlag` with `implements IDirtyable` throws.
-
-An entity that opts into neither form keeps the existing read-through / write-through behaviour
-unchanged.
+still `null` reads as not-dirty). Combining `@DirtyFlag` with `implements IDirtyable` throws. An
+entity that opts into neither form keeps plain read-through / write-through behaviour.
 
 **Dirty wins.** While `isDirty()` is `true`, the cached cell is **always** served and **never**
-reloaded over - not by a TTL policy, not by `invalidate(...)`. Unflushed local changes therefore
-cannot be lost to a backend reload, and a TTL policy is safe even on a mutable entity. Once the value
-is flushed and clean again, the policy applies normally.
+reloaded over — not by a TTL policy, not by `invalidate(...)`. So unflushed local changes cannot be
+lost to a reload, and a TTL policy is safe even on a mutable entity. Once flushed and clean, the
+policy applies normally.
 
 ### `seedIfAbsent` - the lazy default
 
 Write-back usually starts from `seedIfAbsent`: cache a freshly created instance with no I/O, make it
-the canonical cached object, and accumulate mutations on it until you flush:
+the canonical cached object, and mutate it until you flush:
 
 ```java
 Account acc = accounts.seedIfAbsent(id, new Account(id, 0));  // cached, no I/O (keep-first)

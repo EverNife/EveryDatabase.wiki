@@ -42,7 +42,7 @@ if (storage instanceof SchemaAwareStorage schema) {
 }
 ```
 
-`migrate()` applies the pending migrations in version order, records each one in a reserved
+`migrate()` applies pending migrations in version order, records each in a reserved
 `_schema_migrations` ledger, and skips anything already applied. Running it again is a no-op.
 
 > 📌 **Note** — `migrate()` returns a `CompletableFuture<Void>`; the example uses `.join()` for
@@ -91,13 +91,14 @@ public interface SchemaAwareStorage extends Storage {
 
 ## Forward-only, by design
 
-There is intentionally **no `downScript()` / rollback migration.** Rollback-by-reverse-migration is an
-anti-pattern in production; if you need to undo something, write a *compensating forward migration*
-(`V005_DropDeprecatedColumn`) instead. Each migration applies exactly once and is recorded.
+There is intentionally **no `downScript()` / rollback migration.** Rollback-by-reverse-migration is
+an anti-pattern in production; to undo something, write a *compensating forward migration*
+(`V005_DropDeprecatedColumn`). Each migration applies exactly once and is recorded.
 
 A `Migration` is identified by a **lexicographically sortable** `version()` string — `"001"`,
-`"002"`, or dates like `"2024-01-15"`. The string must be unique per storage; ordering is natural
-string order, so zero-pad numeric versions (`"010"`, not `"10"`) to keep them sorting correctly.
+`"002"`, or dates like `"2024-01-15"`. It must be unique per storage, and ordering is natural string
+order, so zero-pad numeric versions (`"010"`, not `"10"`) — `"10"` sorts before `"9"`. A duplicate
+version is rejected at `register()`.
 
 ---
 
@@ -121,13 +122,13 @@ List<Migration> todo = schema.pending().join();     // empty == up to date
 ```
 
 > 📌 **Note** — `currentVersion()` reports the **lexicographically greatest** applied version, not
-> whichever one happened to be applied last. This is consistent across **every** backend, so it's
-> stable even if migrations were applied out of version order (e.g. a lower version registered and run
-> after a higher one). Zero-pad numeric versions so "greatest" matches your intended ordering.
+> whichever was applied last. This holds on **every** backend, so it's stable even if migrations were
+> applied out of version order (e.g. a lower version registered and run after a higher one). Zero-pad
+> numeric versions so "greatest" matches your intended ordering.
 
 > ⚠️ **Gotcha** — if a migration throws, the runner wraps the exception, **aborts the sequence**, and
-> the returned future completes exceptionally. Migrations *after* the failing one are not applied;
-> ones *before* it stay recorded as applied. Fix the cause and re-run `migrate()` — it resumes from the
+> the future completes exceptionally. Migrations *after* the failing one are not applied; ones
+> *before* it stay recorded as applied. Fix the cause and re-run `migrate()` — it resumes from the
 > first unapplied version.
 
 ---
@@ -137,8 +138,8 @@ List<Migration> todo = schema.pending().join();     // empty == up to date
 Implement the right base class for your backend; each unwraps the native client for you. For full
 control (multi-statement SQL, mixed operations, your own Mongo session), implement
 `Migration.execute(MigrationContext)` directly and pull the native client yourself. Besides the three
-shown below, the file/memory backends provide `GroupedFileMigration` and `InMemoryMigration` — both,
-like `LocalFileMigration`, hand you the `Storage` itself via `executeOnStorage(...)`.
+below, the file/memory backends provide `GroupedFileMigration` and `InMemoryMigration` — both, like
+`LocalFileMigration`, hand you the `Storage` itself via `executeOnStorage(...)`.
 
 ### SQL — extend `SqlMigration`, implement `upScript()`
 
@@ -189,10 +190,10 @@ public final class V002_AddNameIndex extends MongoMigration {
 blobs without the package-private class: `COL_KEY` (`"_id"` — Mongo stores the serialized entity key as
 the document `_id`) and `COL_DATA` (`"storage_data"`, the JSON entity blob).
 
-> ⚠️ **Gotcha** — `executeOnDatabase` runs **outside** a client session, and the runner does *not*
-> wrap migrations in a transaction. Multi-document transactions need a [replica set][mongo] anyway. If
-> you need transactional safety inside a migration, override `execute(MigrationContext)` and start your
-> own session.
+> ⚠️ **Gotcha** — `executeOnDatabase` runs **outside** a client session; the runner does *not* wrap
+> migrations in a transaction. Multi-document transactions need a [replica set][mongo] anyway. For
+> transactional safety inside a migration, override `execute(MigrationContext)` and start your own
+> session.
 
 ### LocalFile — extend `LocalFileMigration`, implement `executeOnStorage(LocalFileStorage)`
 
@@ -244,9 +245,9 @@ LocalFileStorage s = context.getNativeClient(LocalFileStorage.class);  // LocalF
 
 These are **complementary**, not competing. `SqlStorage` auto-creates the entity table on the first
 `repository(descriptor)` call (`createTableIfAbsent` — idempotent, also reconciles declared indexes),
-so for a brand-new collection you often need **no migration at all**. Migrations are for the changes
-auto-create can't infer: backfilling data, renaming columns, adding non-index constraints, custom DDL,
-data fixes.
+so for a brand-new collection you often need **no migration at all**. Migrations handle what
+auto-create can't infer: backfilling data, renaming columns, adding non-index constraints, custom
+DDL, data fixes.
 
 > 🧭 **Decision** — let auto-create handle the **initial table + declared indexes**; reach for a
 > migration when you must transform **existing data** or apply schema changes the descriptor doesn't
@@ -257,9 +258,9 @@ data fixes.
 > LocalFile, and GroupedFile. **In-Memory** implements it too, but its ledger is ephemeral — it dies
 > with the instance, so a fresh instance re-applies every migration (correct, since data and ledger
 > reset together; the point on InMemory is data-seeding/transform migrations, DDL being meaningless).
-> The same applies to a **reused** instance: `close()` resets the ephemeral ledger *and* the data
-> together, so a `close()` + `init()` re-applies its registered migrations from `none()` — the
-> registrations survive, only the applied-ledger and data reset. See [[Choosing a Backend]].
+> A **reused** instance behaves the same: `close()` resets the ephemeral ledger *and* the data
+> together, so `close()` + `init()` re-applies the registered migrations from `none()` — the
+> registrations survive; only the applied-ledger and data reset. See [[Choosing a Backend]].
 
 ---
 

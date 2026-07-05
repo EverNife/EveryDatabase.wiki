@@ -34,7 +34,7 @@ storage.close().join();
 Swapping `createSQL(...)` for `createMongo(...)` or `createH2(...)` changes nothing below
 `storage.repository(...)`. See [[Quick Start]] for the full runnable version.
 
-> 📌 Every I/O call returns a `CompletableFuture`. These examples use `.join()` for brevity;
+> 📌 Every I/O call returns a `CompletableFuture`. These examples `.join()` for brevity;
 > there are **no** blocking variants. See [[The Async API]].
 
 ---
@@ -49,7 +49,7 @@ Swapping `createSQL(...)` for `createMongo(...)` or `createH2(...)` changes noth
 | **`Storage`** | A live backend: lifecycle (`init`/`close`/`health`) + a factory for repositories. `repository(...)` is the only synchronous call; it caches per descriptor. | one per backend, app-lifetime |
 | **`Repository<K, V>`** | Typed CRUD: `find`/`findMany`/`save`/`saveAll`/`delete`/`exists`/`count`/`all`, plus index reads `findBy`/`query`. | cached per descriptor by the storage |
 
-Data flows in order: **describe → build a storage → ask it for a repository → operate.**
+The flow is always: **describe → build a storage → get a repository → operate.**
 
 ```mermaid
 flowchart LR
@@ -68,18 +68,17 @@ flowchart LR
 ```
 
 > ⚠️ **Gotcha** — `EntityDescriptor.builder(...)` takes the **key type first**, entity type second.
-> Both are `Class` objects, so flipping them compiles but reverses `<K, V>` — only caught when the
-> generics don't line up at the `repository(...)` call.
+> Both are `Class` objects, so flipping them compiles but reverses `<K, V>` — caught only when the
+> generics fail to line up at the `repository(...)` call.
 
-For the full CRUD surface see [[CRUD Operations]]; for filtered reads see
-[[Indexing & Queries|Indexing-and-Queries]]. [[Defining Entities]] covers building descriptors
-and [[Codecs]] covers the serialization seam.
+Full CRUD surface: [[CRUD Operations]]. Filtered reads: [[Indexing & Queries|Indexing-and-Queries]].
+Building descriptors: [[Defining Entities]]. The serialization seam: [[Codecs]].
 
 ---
 
 ## Capabilities are interfaces, not flags
 
-Optional features are **extra interfaces** a `Storage` may implement — discover them with
+Optional features are **extra interfaces** a `Storage` may implement — discovered with
 `instanceof`, not a boolean flag:
 
 ```java
@@ -101,7 +100,7 @@ if (storage instanceof SchemaAwareStorage schema) {
 | **`ChangeFeedStorage`** | `subscribe(listener)` + `originId()`; a backend-native push feed so other instances can invalidate their caches. Wired via the manager's `CacheSync`. | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory (local writes) | MySQL/MariaDB, H2, LocalFile *(use polling)* |
 
 Typed builders (`createSQL`, `createPostgreSQL`, etc.) return the **concrete type**, so when the
-backend is known at compile time you can call `inTransaction` directly without a cast.
+backend is known at compile time you call `inTransaction` directly without a cast.
 
 > ⚠️ **Gotcha** — `Storages.create(StorageConfig)` **always picks the MySQL/MariaDB dialect for
 > any `SqlConfig`**. Use `createPostgreSQL` / `createH2` when you need those dialects.
@@ -113,9 +112,9 @@ backend is known at compile time you can call `inTransaction` directly without a
 - **Core** (`everydatabase-core`) — the contract types, seven backends, codecs, indexing,
   transactions, migrations, transfer, and logging. The recommended flavor.
 - **Manager add-on** (`everydatabase-manager`) — typed references (`Ref`) and per-type caching
-  managers, sitting in front of `:core`. See [[Caching & References|Caching-and-References]].
-- **Distribution flavors** (core / libby) — differ only in how dependencies are
-  packaged, not in the API. See [[Distribution Flavors]].
+  managers, in front of `:core`. See [[Caching & References|Caching-and-References]].
+- **Distribution flavors** (core / libby) — differ only in how dependencies are packaged, not in
+  the API. See [[Distribution Flavors]].
 
 ---
 

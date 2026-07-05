@@ -3,9 +3,8 @@
 **What this page covers:** opening the MongoDB backend with `Storages.createMongo`, the two
 `MongoConfig` constructors (connection string + database, optionally a connect timeout), how
 entities are stored as **native BSON sub-documents** (not escaped JSON strings), how secondary
-indexes become **real Mongo indexes**, and the one thing to know up front — **transactions need a
-replica set**. Everything else (CRUD, queries, optimistic locking) is identical to every other
-backend.
+indexes become **real Mongo indexes**, and the one caveat — **transactions need a replica set**.
+Everything else (CRUD, queries, optimistic locking) is identical to every other backend.
 
 > 📌 **Note** — switching to Mongo is a one-line change at construction. From
 > `storage.repository(...)` onward your code is byte-for-byte identical to the SQL or in-memory
@@ -78,9 +77,8 @@ new MongoConfig(
 | `database` | `String` | the database name to use |
 | `connectTimeout` | `Optional<Duration>` | socket connect timeout; **empty** leaves the driver default in place |
 
-The connection string is the canonical place for everything Mongo-specific — auth source,
-TLS, read preference, replica-set name. The third argument only overrides the *socket connect
-timeout*; put the rest in the URI.
+The connection string is the canonical place for everything Mongo-specific — auth source, TLS, read
+preference, replica-set name. The third argument only overrides the *socket connect timeout*.
 
 > 📌 **Note** — `init()` issues a `ping` command to verify the connection before completing. A bad
 > URI or unreachable server makes `init()`'s future complete exceptionally (the cause is a
@@ -146,9 +144,9 @@ repo.query(Query.range("score", 50, null)).join();   // score >= 50 (inclusive, 
 
 Entity identity rides on the document **`_id`** (the key), which Mongo already indexes uniquely — so
 there's no separate identity index to create. The first time a repository is opened, Mongo reconciles
-the `_idx_*` indexes with the descriptor: new hints are created and **backfilled** onto existing
-documents; removed hints get their `_idx_*` index dropped. So adding or dropping an index is just
-editing the descriptor and reopening — no manual `createIndex`.
+the `_idx_*` indexes: new hints are created and **backfilled** onto existing documents; removed hints
+get their `_idx_*` index dropped. Adding or dropping an index is just editing the descriptor and
+reopening — no manual `createIndex`.
 
 > 📌 **Note** — querying a field that was **not** declared as an index throws
 > `IllegalArgumentException`, the same as on every backend. Declare it first.

@@ -58,14 +58,12 @@ plain Jackson POJO used throughout the wiki ([[Quick Start]]).
 InMemoryStorage mem = Storages.createInMemory();              // preferred
 ```
 
-There is no configuration to give — data exists only while the JVM runs, so there is nothing to
-point it at.
+There is no configuration to give — nothing persists, so there is nothing to point it at.
 
 > ⚠️ **Gotcha** — an `InMemoryConfig` overload exists (`Storages.createInMemory(new InMemoryConfig())`)
-> only so the generic `Storages.create(StorageConfig)` can dispatch a runtime-selected config to this
-> backend. **It ignores its argument** — `InMemoryConfig` carries no fields. Prefer the no-arg
-> `createInMemory()`; reach for the config overload only when a runtime-selected
-> `StorageConfig` flows through `create(...)`.
+> only so the generic `Storages.create(StorageConfig)` can dispatch a runtime-selected config here. **It
+> ignores its argument** — `InMemoryConfig` carries no fields. Prefer the no-arg `createInMemory()`;
+> reach for the overload only when a runtime-selected `StorageConfig` flows through `create(...)`.
 
 ```java
 // Runtime-selected backend: in-memory is just one of the cases create(...) dispatches.
@@ -122,23 +120,23 @@ storage.inTransaction(scope -> {
 ```
 
 > ⚠️ **Gotcha** — there is **no real isolation**. Writes inside the transaction are visible to
-> concurrent readers immediately, and `scope.rollback()` is a **no-op** (there's nothing buffered to
-> undo). The interface contract (commit/rollback completes) is honoured so the *shape* of your code
-> works, but in-memory must **not** be used to test rollback semantics or isolation — only that
-> transactional code paths execute. For real ACID behavior in a test, use [[H2]] (full SQL
-> transactions, embedded, no server). See [[Transactions]].
+> concurrent readers immediately, and `scope.rollback()` is a **no-op** (nothing is buffered to undo).
+> The interface contract (commit/rollback completes) is honoured so the *shape* of your code works, but
+> in-memory must **not** be used to test rollback semantics or isolation — only that transactional code
+> paths execute. For real ACID in a test, use [[H2]] (full SQL transactions, embedded, no server). See
+> [[Transactions]].
 
 ---
 
 ## Migrations: supported, with an ephemeral ledger
 
 `InMemoryStorage` **does** implement `schema.SchemaAwareStorage`, so `storage.register(...).migrate()`
-works. The catch is that its ledger of applied versions lives **in memory** and dies with the
-instance: a fresh `InMemoryStorage` starts at `SchemaVersion.none()` and **re-applies every
-migration**. That's correct — the data and the ledger reset together — but it means DDL-style
-migrations are meaningless here (entities are JSON blobs in a map, not rows with columns). The point
-of an in-memory migration is a **data** migration: seed reference data, or transform existing
-entities. Extend `InMemoryMigration` and override `executeOnStorage(InMemoryStorage)`:
+works. The catch: its ledger of applied versions lives **in memory** and dies with the instance — a
+fresh `InMemoryStorage` starts at `SchemaVersion.none()` and **re-applies every migration**. That's
+correct (data and ledger reset together), but it makes DDL-style migrations meaningless here (entities
+are JSON blobs in a map, not rows). The point of an in-memory migration is a **data** migration: seed
+reference data, or transform existing entities. Extend `InMemoryMigration` and override
+`executeOnStorage(InMemoryStorage)`:
 
 ```java
 import br.com.finalcraft.everydatabase.modules.memory.InMemoryMigration;
@@ -166,9 +164,9 @@ Optimistic locking isn't enforced either (in-memory and local files don't enforc
 
 ## Change feed: the reference push implementation
 
-`InMemoryStorage` *does* implement `changefeed.ChangeFeedStorage` — it emits a `ChangeEvent` on every
-local write. Cross-process sync is moot here (the data is per-process), but this is the **reference
-implementation** of the push capability, which is what makes [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+`InMemoryStorage` implements `changefeed.ChangeFeedStorage` — it emits a `ChangeEvent` on every local
+write. Cross-process sync is moot here (data is per-process), but this is the **reference
+implementation** of the push capability, which makes [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 fully testable **without Docker**. In a single-process test, pair it with `.includeOwnOrigin()` so the
 writer's own events still fan out to a second manager. See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]].
 

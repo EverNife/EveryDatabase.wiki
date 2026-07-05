@@ -2,8 +2,8 @@
 
 **What this page covers:** the flagship payoff of the manager module — a single root entity whose
 references fan out across **heterogeneous databases** and **heterogeneous key types**, each resolved
-through its own manager, with the root neither knowing nor caring where each piece lives. Then the
-mirror image: two independent `RefRegistry` registries that register managers for the **same** types on
+through its own manager, the root neither knowing nor caring where each piece lives. Then the mirror
+image: two independent `RefRegistry` registries that register managers for the **same** types on
 **different** backends and never collide. Both are runnable end-to-end in
 [`MultiBackendRefExampleTest`][multi]. This expands the ⭐ section of [[Caching & References|Caching-and-References]].
 
@@ -15,11 +15,11 @@ mirror image: two independent `RefRegistry` registries that register managers fo
 
 ## Why this works at all
 
-A `Ref` resolves through its entity type's manager — and a manager can be backed by **any**
-`Storage`. So nothing ties a root entity's references to the root's own backend: each reference's
-target is wherever *that type's* manager points. Put the `Clan` manager on PostgreSQL and the
-`Wallet` manager on MongoDB, and `profile.getClan()` hits Postgres while `profile.getWallet()` hits
-Mongo — from the same root, transparently.
+A `Ref` resolves through its entity type's manager — and a manager can be backed by **any** `Storage`.
+So nothing ties a root's references to the root's own backend: each reference's target is wherever
+*that type's* manager points. Put the `Clan` manager on PostgreSQL and the `Wallet` manager on MongoDB,
+and `profile.getClan()` hits Postgres while `profile.getWallet()` hits Mongo — from the same root,
+transparently.
 
 And because a `Ref` serializes as just its key, the key type is free: `UUID`, `String`, `Long`,
 `Integer`, even composite or wrapper `record` keys all serialize inside the root's JSON and are
@@ -145,7 +145,7 @@ flowchart TB
 
 Now the mirror image. Because there is **no global registry**, two independent contexts (two plugins,
 two authors) can each register a manager for the **same** entity type, backed by **different**
-storages, and never interfere. A `Ref` resolves only against the registry it was bound to — so the
+storages, and never interfere: a `Ref` resolves only against the registry it was bound to, so the
 **same key** resolves to **different data** in different registries.
 
 This is straight from `two_subsystems_resolve_the_same_types_through_their_own_registries`. Two roots
@@ -215,10 +215,9 @@ lobby.isRegistered(SurvivalProfile.class);       // false
 > other's type usage.
 
 This is impossible with a single global `Class → resolver` map: the second `Player` manager would
-overwrite the first, and you'd discover the collision only at runtime, in production. Dropping the
-global default turns a silent last-writer-wins bug into a thing that *can't happen*. (Within one
-registry, registering a second, different manager for a type instead **throws** — see
-[[Caching Managers]] → Creating one.)
+overwrite the first, discoverable only at runtime. Dropping the global default turns a silent
+last-writer-wins bug into a *can't-happen*. (Within one registry, a second different manager for a type
+instead **throws** — see [[Caching Managers]] → Creating one.)
 
 > ⚠️ **Gotcha** — a ref is only as good as its binding. A `Profile` (or `SurvivalProfile`) must
 > be read through the *right* registry's codec for its refs to resolve in the right registry. If you
@@ -230,10 +229,10 @@ registry, registering a second, different manager for a type instead **throws** 
 ## Parent registries: private-then-shared
 
 Full isolation is the right default, but independent plugins often want to **share a few entities and
-keep the rest private**. A `RefRegistry` can therefore be created as a **child** of another, with
-`new RefRegistry(parent)`. Resolution against a child checks it **locally first, then falls back up
-the parent chain** — so a plugin keeps its own private registry but can still reach a `Player` (or
-any other entity) published in a shared parent:
+keep the rest private**. So a `RefRegistry` can be created as a **child** of another, with
+`new RefRegistry(parent)`. Resolution against a child checks it **locally first, then falls back up the
+parent chain** — so a plugin keeps its private registry but can still reach a `Player` (or any entity)
+published in a shared parent:
 
 ```java
 RefRegistry global = new RefRegistry();             // shared, framework-owned
@@ -248,13 +247,13 @@ plugin.resolver(Player.class);   // not local -> resolved via the parent (fallba
 
 `register(...)` / `manager(...)` are **always local** — registering in a child never touches the
 parent — so the parent is the only place a *shared* type lives, and child types stay private. The
-fallback is read-only: a child type with the same id as a parent type wins in that child, exactly as
-two unrelated registries don't collide above. To check membership, `isRegistered(type)` is **local
-only**; `isRegisteredInChain(type)` walks the chain.
+fallback is read-only: a child type registered under the same class as a parent type wins in that
+child, exactly as two unrelated registries don't collide above. To check membership,
+`isRegistered(type)` is **local only**; `isRegisteredInChain(type)` walks the chain.
 
 This is the cross-plugin "bus": to let other plugins reference your entity, register it in the
-**shared parent**; keep everything else in your own registry. A child `Ref` bound through the
-plugin's codec still resolves private-then-shared — local managers win, shared ones fill the gaps.
+**shared parent**; keep everything else in your own registry. A child `Ref` bound through the plugin's
+codec resolves private-then-shared — local managers win, shared ones fill the gaps.
 
 ```mermaid
 flowchart TB

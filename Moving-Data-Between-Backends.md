@@ -31,13 +31,12 @@ if (report.success()) {
 }
 ```
 
-That's it: source, target, the descriptors you want copied, `execute()`. Everything else has a sane
-default. `execute()` returns a `CompletableFuture<TransferReport>` like every I/O call in the library —
-see [[The Async API]]; we `.join()` here for brevity.
+That's it: source, target, the descriptors to copy, `execute()`. Everything else has a sane default.
+`execute()` returns a `CompletableFuture<TransferReport>` like every I/O call — see [[The Async API]];
+we `.join()` here for brevity.
 
-> 💡 **Tip** — the same `EntityDescriptor` you already use for CRUD is what you register here. The
-> source repository and target repository are derived from it, so the entity type, key extractor and
-> codec are guaranteed to match on both sides.
+> 💡 **Tip** — register the same `EntityDescriptor` you already use for CRUD. Source and target
+> repositories are derived from it, so the entity type, key extractor, and codec match on both sides.
 
 ---
 
@@ -111,13 +110,13 @@ import br.com.finalcraft.everydatabase.transfer.ErrorPolicy;
 
 - **`FAIL_FAST`** is the safest default: it stops the moment anything goes wrong, so a partial,
   inconsistent target can't silently form. The report carries **exactly one** `TransferError` — even
-  with `verifyCounts(true)` (the default), the aborted collection is excluded from the count
-  verification, so the original failure isn't shadowed by a redundant count-mismatch error.
+  with `verifyCounts(true)`, the aborted collection is excluded from count verification, so the
+  original failure isn't shadowed by a redundant count-mismatch error.
 - **`CONTINUE`** is "best effort, inspect afterwards." All failures land in `report.errors()`;
   `report.success()` is `false` if *any* error was recorded.
 - **`SKIP_EXISTING`** is the **non-destructive merge** mode. It abandons the batch path and writes one
   entity at a time, calling `Repository.exists(key)` first and skipping keys already on the target.
-  Use it with `failIfTargetCollectionNotEmpty(false)` to fold new data into a populated collection
+  Pair it with `failIfTargetCollectionNotEmpty(false)` to fold new data into a populated collection
   without touching what's there.
 
 ```java
@@ -140,12 +139,12 @@ StorageTransfer.builder()
 
 ## `TransferReport` — the future does not fail for expected errors
 
-This is the contract to internalize: `execute()`'s future **completes normally** even when the transfer
-itself failed. Expected failures (a write blew up, a count mismatched, the target collection wasn't
-empty) are *data*, collected inside the report — not exceptions thrown out of the future. An exception
+The contract to internalize: `execute()`'s future **completes normally** even when the transfer
+failed. Expected failures (a write blew up, a count mismatched, the target collection wasn't empty)
+are *data* collected inside the report — not exceptions thrown out of the future. An exception
 escaping the future means an unexpected JVM-level failure, not a transfer error.
 
-So you **always** check `report.success()`:
+So **always** check `report.success()`:
 
 ```java
 TransferReport report = transfer.execute().join();   // does NOT throw for a failed transfer
@@ -236,8 +235,8 @@ StorageTransfer.builder()
 
 ## Maintenance-window cutover playbook
 
-`StorageTransfer` is built for a maintenance-mode migration — the kind where you freeze writes, copy the
-data, then point the application at the new backend on restart. A typical run:
+`StorageTransfer` is built for a maintenance-mode migration: freeze writes, copy the data, then point
+the application at the new backend on restart. A typical run:
 
 1. **Freeze writes.** Put the application in maintenance mode (whitelist / read-only) and flush any
    in-memory caches so the source on disk is the source of truth. (If you use the manager module, this

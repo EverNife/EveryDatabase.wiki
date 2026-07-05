@@ -30,8 +30,8 @@ EntityDescriptor<UUID, PlayerData> PLAYERS = EntityDescriptor.builder(UUID.class
         .build();
 ```
 
-The descriptor binds all three together. `UUID` keys, a `players` collection, and a Jackson-
-serializable POJO are the happy path — the rest of this page is the *why* and the edges.
+The descriptor binds all three. `UUID` keys, a `players` collection, and a Jackson-serializable POJO
+are the happy path — the rest of this page is the *why* and the edges.
 
 > 📌 **Note** — `EntityDescriptor.builder(...)` takes the **key type first**, entity type second.
 > See [[Defining Entities]] for the full builder and [[Architecture Overview]] for where the
@@ -52,9 +52,9 @@ name is validated at `build()` time against:
 - the rest may be letters, digits, or underscores (`_`);
 - **no** spaces, hyphens, dots, backticks, quotes, or any other special character.
 
-This is the *intersection* of safe identifiers across every backend — it needs no quoting or
-escaping in SQL (any dialect), is a legal Mongo collection name, and is a legal directory name. A
-name that breaks the rule throws `IllegalStateException` from `build()`:
+The *intersection* of safe identifiers across every backend — no quoting or escaping in SQL (any
+dialect), a legal Mongo collection name, a legal directory name. A name that breaks the rule throws
+`IllegalStateException` from `build()`:
 
 ```java
 .collection("player-data")   // ✗ IllegalStateException: hyphen
@@ -72,13 +72,13 @@ name that breaks the rule throws `IllegalStateException` from `build()`:
 
 A key is persisted **by its `toString()`** — the SQL primary key (`storage_key VARCHAR(255)`), the
 Mongo unique index, the LocalFile filename — and matched **by `equals`/`hashCode`** (the in-memory
-backend and the manager cache look keys up by value). For a key to behave *identically everywhere*,
-its type must have:
+backend and manager cache look keys up by value). To behave *identically everywhere*, a key type
+must have:
 
 1. **a stable, unique `toString()`** of at most **255 characters**, and
 2. **value-based `equals`/`hashCode`**.
 
-These types qualify out of the box:
+These qualify out of the box:
 
 | Key type | Why it works |
 |---|---|
@@ -113,10 +113,10 @@ repo.save(new Thing(huge, ...))
     });
 ```
 
-This is deliberate. 255 is the safe intersection across backends (the SQL column width, within
-Mongo's index-key limit and the filesystem filename limit). Failing fast beats the alternatives: an
-opaque *"Data too long"* / *"File name too long"* later, or — worst, on SQL — a **silent truncation**
-that collides with a different key. Reads aren't validated: an oversized key simply matches nothing.
+Deliberate. 255 is the safe intersection across backends (the SQL column width, within Mongo's
+index-key limit and the filesystem filename limit). Failing fast beats the alternatives: an opaque
+*"Data too long"* / *"File name too long"* later, or — worst, on SQL — a **silent truncation** that
+collides with a different key. Reads aren't validated: an oversized key simply matches nothing.
 
 > 📌 **Note** — the rejection is an *exceptional future*, not a synchronous throw, matching the
 > library's error-propagation contract. See [[The Async API]].
@@ -129,12 +129,12 @@ that collides with a different key. Reads aren't validated: an oversized key sim
 
 ## Entities: what serializes, and how
 
-The entity is whatever your `Codec` can round-trip. With the default `JacksonJsonCodec`, that means
-a standard Jackson-serializable POJO:
+The entity is whatever your `Codec` can round-trip. With the default `JacksonJsonCodec`, that's a
+standard Jackson-serializable POJO:
 
 - a **no-arg constructor** (or a Jackson-recognised creator) so the codec can rebuild instances on
   read;
-- accessible fields — getters/setters, or Lombok `@Data`, or public fields.
+- accessible fields — getters/setters, Lombok `@Data`, or public fields.
 
 ```java
 // Lombok keeps it terse and is used throughout the tests.
@@ -161,8 +161,8 @@ How the serialized payload lands at rest depends on the backend:
 | GroupedFile | key-major aggregate files (JSON or YAML) |
 | InMemory | parsed JSON, in a map |
 
-The codec choice and a backend's storage format are linked: most backends require a **JSON** codec;
-only the file backends (LocalFile and GroupedFile) accept YAML. That seam is its own page — see [[Codecs]].
+Codec choice and storage format are linked: most backends require a **JSON** codec; only the file
+backends (LocalFile and GroupedFile) accept YAML. That seam is its own page — see [[Codecs]].
 
 > 📌 **Note** — the entity's *indexed* fields are a separate concern: declare them with `@Indexed`
 > or `IndexHint` on the descriptor and the backend materialises queryable index columns/fields
@@ -184,8 +184,8 @@ Repository<UUID, PlayerData> repo = storage.repository(PLAYERS);
 repo.save(new PlayerData(UUID.randomUUID(), "Alice", 100)).join();
 ```
 
-Mirror real tested entity shapes when in doubt — `TestPlayer` in the core test sources is the
-canonical reference for a keyed, indexed entity.
+When in doubt, mirror a tested entity shape — `TestPlayer` in the core test sources is the canonical
+reference for a keyed, indexed entity.
 
 ---
 

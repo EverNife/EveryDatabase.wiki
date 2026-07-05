@@ -31,15 +31,15 @@ paths are `:core`, `:libby`, `:manager`, `:manager-jedis` (declared in `settings
 
 ### `core/` — `everydatabase-core`
 
-The library itself, the **recommended** flavor: all production code, with every backend dependency
-declared as a normal POM dependency. This is the only module with the full source tree; the others
-package or extend it. Compiled to **Java 8 bytecode** via the Jabel dual-target ([[Building from Source]]).
+The library itself, the **recommended** flavor: all production code, every backend dependency declared as
+a normal POM dependency. The only module with a full source tree; the others package or extend it.
+Compiled to **Java 8 bytecode** via the Jabel dual-target ([[Building from Source]]).
 
 ### `libby/` — `everydatabase-libby`
 
 A thin coordinator that downloads the full dependency set at runtime via
 [Libby](https://github.com/AlessioDP/libby). Its only sources are the coordinator classes in package
-`br.com.finalcraft.everydatabase.libby` — `DependencyManager`, `EveryDatabaseDependencies`, and
+`br.com.finalcraft.everydatabase.libby` — `DependencyManager`, `EveryDatabaseDependencies`,
 `util.LibraryFactory`. Its POM depends on `:core` non-transitively, so the heavy deps never enter the
 consumer's build-time graph. Test: `LibbySmokeTest`.
 
@@ -54,11 +54,11 @@ list. Full guide: [[Caching & References|Caching-and-References]].
 
 An **optional add-on to the add-on**: a Jedis-based implementation of the manager's
 `CacheSyncTransport` SPI, publishing cache-invalidation signals over a Redis/Valkey pub/sub channel
-(the same client speaks to both). Its sources live in package
+(one client speaks to both). Its sources live in package
 `br.com.finalcraft.everydatabase.manager.sync.jedis` (`JedisCacheSyncConfig`,
 `JedisCacheSyncTransport`). It depends on `:manager` and `:core` (`compileOnly`, kept out of the
-published POM) and brings in `redis.clients:jedis` — so a consumer who wants Redis-backed cache sync
-adds `everydatabase-manager-jedis` on top of core + manager. In the dual-target Java-8 list.
+published POM) and brings in `redis.clients:jedis` — so a consumer wanting Redis-backed cache sync adds
+`everydatabase-manager-jedis` on top of core + manager. In the dual-target Java-8 list.
 
 > 📌 **Note** — `:core` must **not** depend on `:manager`. That one-way dependency is why the ref-aware
 > codec lives in the manager module (vended by `RefRegistry.codec(...)`) rather than being baked into

@@ -41,7 +41,7 @@ server is unreachable they self-skip**, so the build never fails just because a 
 ## Integration databases via Docker compose
 
 The SQL/Mongo suites need real servers. `docker-compose.yml` starts all of them on **non-default high
-ports** chosen to avoid clashing with any default-port databases already on your host — and these
+ports** chosen to avoid clashing with any default-port databases already on your host; these
 ports/credentials match the test defaults, so **no configuration is needed**. Valkey and Redis back the
 `:manager-jedis` cache-sync transport tests.
 
@@ -68,8 +68,8 @@ docker compose down -v          # stop + wipe volumes (destroys all data)
 ### `:core:test` brings the containers up for you
 
 The Gradle `com.avast.gradle.docker-compose` plugin is wired so `dockerCompose.isRequiredBy(test)` —
-running `:core:test` starts the containers automatically and stops them when the build finishes. You
-don't have to `docker compose up` first. Useful properties:
+running `:core:test` starts the containers automatically and stops them when the build finishes. No
+need to `docker compose up` first. Useful properties:
 
 ```bash
 ./gradlew :core:test -Pdocker.stop        # stop + remove containers after the run
@@ -109,8 +109,8 @@ don't have to `docker compose up` first. Useful properties:
 ## Throwaway databases (and keeping them)
 
 Each SQL/Mongo **test method** runs against its own freshly-created database, named
-`enc_NNN_<backend>_<methodName>`, then dropped in `@AfterAll`. So a failed run never leaves state that
-poisons the next one. All the probe/create/drop plumbing lives in one place —
+`enc_NNN_<backend>_<methodName>`, dropped in `@AfterAll` — so a failed run never leaves state that
+poisons the next one. All probe/create/drop plumbing lives in one place,
 `testutil/ThrowawayDatabaseSupport` (factories `mysql(...)`, `postgres(...)`, `mongo(...)`); concrete
 suites declare a static `DBS` instance and delegate.
 
@@ -141,10 +141,10 @@ The refs/caching module ([[Caching & References|Caching-and-References]]) has it
 ./gradlew :manager:test
 ```
 
-It runs on the **embedded** backends (InMemory / H2 / LocalFile), so it needs no Docker for the bulk
-of its coverage. The heterogeneous fan-out test `MultiBackendRefExampleTest` resolves one root across
-**all six real backends when Docker is up** and **self-skips** otherwise — an embedded-only variant
-always runs. Test entities live under the module's `testdata` (and `testdata.multibackend`) packages.
+It runs on the **embedded** backends (InMemory / H2 / LocalFile), needing no Docker for the bulk of its
+coverage. The heterogeneous fan-out test `MultiBackendRefExampleTest` resolves one root across **all six
+real backends when Docker is up** and **self-skips** otherwise — an embedded-only variant always runs.
+Test entities live under the module's `testdata` (and `testdata.multibackend`) packages.
 
 ---
 

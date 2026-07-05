@@ -7,13 +7,11 @@ small, typed, `CompletableFuture`-based API — then run it on **MySQL/MariaDB, 
 MongoDB, local files, grouped files, or in-memory** without changing a line. Migrate data between any
 two of them with a single builder.
 
-This wiki is the **developer guide** !
+This wiki is the **developer guide**.
 
 ---
 
 ## Start here
-
-New to the library? Walk this path:
 
 1. **[[Installation]]** — pick a distribution flavor and add one dependency.
 2. **[[Quick Start]]** — descriptor → storage → save/find, end to end.
@@ -37,8 +35,7 @@ New to the library? Walk this path:
 
 ## Pick a backend
 
-Seven backends behind one API. The [[Choosing a Backend]] page has the full capability matrix; the
-short version:
+Seven backends, one API. Full matrix on [[Choosing a Backend]]; the short version:
 
 | Backend | Good for | Transactions | Migrations | Indexes | Optimistic locking |
 |---|---|:---:|:---:|:---:|:---:|
@@ -56,7 +53,7 @@ short version:
 
 The optional **[[everydatabase-manager|Caching-and-References]]** module adds typed references
 (`Ref<K, V>`) and per-type caching *in front of* the core — including the flagship
-**[[One Entity, Many Databases|One-Entity-Many-Databases]]** pattern, where a single entity fans out across MySQL, Postgres,
+**[[One Entity, Many Databases|One-Entity-Many-Databases]]** pattern, where one entity fans out across MySQL, Postgres,
 Mongo, H2, files and memory at once.
 
 ## Reference & help

@@ -88,9 +88,8 @@ SqlStorage tuned = Storages.createSQL(new SqlConfig(
         "jdbc:mysql://db.internal:3306/app", "user", "pass", full));
 ```
 
-`PoolTuning.defaults()` (used by the three-arg `SqlConfig` constructor) is
-`new PoolTuning(2, 10, Duration.ofSeconds(30), Duration.ofMinutes(10))` — i.e. **2 idle / 10 max /
-30 s connect / 10 min idle / 30 min lifetime** — conservative values suited to a single game server.
+The three-arg `SqlConfig` constructor uses `PoolTuning.defaults()` — conservative values suited to a
+single game server:
 
 | Parameter | Default | Meaning |
 |---|---|---|
@@ -141,7 +140,7 @@ MySQL/MariaDB implements **every** optional capability, all enforced:
 
 ### Cache sync via version polling
 
-There's no change feed to subscribe to, so the manager's `CacheSync` falls back to polling — set a
+With no change feed to subscribe to, the manager's `CacheSync` falls back to polling — set a
 `pollEvery(...)` interval and it version-checks each cache's keys on a daemon thread:
 
 ```java

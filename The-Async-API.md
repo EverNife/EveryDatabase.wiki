@@ -1,10 +1,9 @@
 # The Async API
 
-**What this page covers:** the one execution model every backend shares — every I/O call returns a
+**What this page covers:** the execution model every backend shares — every I/O call returns a
 `CompletableFuture`, there are no blocking variants, errors arrive as exceptional completions, and
-the work runs on virtual threads (Java 21+) or a small daemon pool (older JVMs). Every
-working-with-data and manager page links here because this is the single contract underneath them
-all.
+the work runs on virtual threads (Java 21+) or a small daemon pool (older JVMs). Every data and
+manager page links here — it's the single contract underneath them all.
 
 ---
 
@@ -39,7 +38,7 @@ Same shape on every backend. `find`, `save`, `delete`, `count`, `query`, `init`,
 
 The `Repository` and `Storage` contracts return `CompletableFuture` for every operation that touches
 storage. There is deliberately **no** synchronous `findBlocking(...)` twin. If you need a value
-*now*, you call `.join()` yourself and own that decision:
+*now*, call `.join()` yourself and own that decision:
 
 ```java
 public interface Repository<K, V> {
@@ -50,8 +49,8 @@ public interface Repository<K, V> {
 }
 ```
 
-The wiki examples use `.join()` for brevity, but in real code prefer composition — it never parks a
-thread, and it keeps the storage layer asynchronous end-to-end.
+The examples use `.join()` for brevity; in real code prefer composition — it never parks a thread
+and keeps the storage layer asynchronous end-to-end.
 
 > 📌 **Note** — `.join()` and `.get()` differ in how they report failure. `join()` throws an
 > *unchecked* `CompletionException`; `get()` throws a *checked* `ExecutionException` (and a checked
@@ -100,8 +99,8 @@ a.thenCombine(b, (oa, ob) -> oa.get().getScore() + ob.get().getScore());
 ## Errors arrive as exceptional completions
 
 Failures don't throw synchronously from the call site — the returned future **completes
-exceptionally**. The original cause is wrapped: `join()` surfaces it as a `CompletionException`
-whose `getCause()` is the real exception. Handle it where it belongs in the chain:
+exceptionally**. `join()` surfaces the cause as a `CompletionException` whose `getCause()` is the
+real exception. Handle it where it belongs in the chain:
 
 ```java
 repo.save(entity)
@@ -148,11 +147,11 @@ All async storage I/O is dispatched on a single shared executor, `StorageExecuto
 - **Java 21+** — a **virtual-thread-per-task** executor (resolved via reflection so the published
   bytecode stays Java 8 compatible). Blocking inside a task is cheap; there's effectively no pool to
   starve.
-- **Java 8–20** — a daemon thread pool sized `max(2, cores)`, with core threads that time out after
-  3 seconds of idleness, so an idle app holds no threads.
+- **Java 8–20** — a daemon thread pool sized `max(2, cores)`, core threads timing out after 3
+  seconds of idleness, so an idle app holds no threads.
 
-You don't normally interact with it directly; it's where your `thenApply`/`thenCompose` stages and
-the backend I/O execute.
+You don't normally touch it directly; it's where your `thenApply`/`thenCompose` stages and the
+backend I/O execute.
 
 > ⚠️ **Gotcha (fallback pool only)** — on Java 8–20, calling `.join()` on a storage future from
 > *inside* a task already running on this executor parks a pool thread while it waits. If every pool

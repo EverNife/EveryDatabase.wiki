@@ -1,11 +1,11 @@
 # Local Files
 
-**What this page covers:** opening the local-file backend with `Storages.createLocalFile`, the two
-`LocalFileConfig` constructors (a base directory, optionally pretty-print + periodic fsync), the
-**one-file-per-entity** on-disk layout, the fact that this backend accepts a **non-JSON (YAML)
-codec** (one of the two file backends that do — see also [[Grouped Files]]), how queries work as a
-**correct-but-slow full scan** (no real index, yet still validating index declarations), crash-safe
-**atomic writes**, and the two things it *can't* do — **no transactions**, no index acceleration.
+**What this page covers:** opening the local-file backend with `Storages.createLocalFile`, its
+one-arg `LocalFileConfig` (a base directory), the **one-file-per-entity** on-disk layout, the fact
+that this backend accepts a **non-JSON (YAML) codec** (one of the two file backends that do — see
+also [[Grouped Files]]), how queries work as a **correct-but-slow full scan** (no real index, yet
+still validating index declarations), crash-safe **atomic writes**, and the two things it *can't* do
+— **no transactions**, no index acceleration.
 
 > 📌 **Note** — switching to local files is a one-line change at construction. From
 > `storage.repository(...)` onward your code is identical to every other backend. See
@@ -56,32 +56,21 @@ plain Jackson POJO used throughout the wiki ([[Quick Start]]).
 
 ## Configuration: `LocalFileConfig`
 
-Two constructors. The simple one needs only a base directory:
+One constructor — just the base directory:
 
 ```java
 import java.nio.file.Paths;
-import java.time.Duration;
-import java.util.Optional;
 
-// Simple — pretty-print enabled, no periodic fsync.
 new LocalFileConfig(Paths.get("data"));
-
-// Full control.
-new LocalFileConfig(
-        Paths.get("data"),
-        false,                                  // prettyPrint: false = compact JSON
-        Optional.of(Duration.ofSeconds(30)));   // fsyncEvery: empty = no periodic fsync
 ```
 
-| Argument | Type | Default (simple ctor) | Meaning |
-|---|---|---|---|
-| `baseDirectory` | `Path` | — | root directory; each collection is a sub-directory under it |
-| `prettyPrint` | `boolean` | `true` | `true` = human-readable indented files, `false` = compact |
-| `fsyncEvery` | `Optional<Duration>` | empty | optional periodic fsync interval; empty disables it |
+| Argument | Type | Meaning |
+|---|---|---|
+| `baseDirectory` | `Path` | root directory; each collection is a sub-directory under it |
 
-> 💡 **Tip** — `prettyPrint` defaults to `true` here precisely because the point of this backend is
-> files you can read and diff by eye. Set it to `false` only if you care about file size over
-> readability.
+> 💡 **Tip** — file formatting is the **codec's** job, not the config's. For readable JSON use
+> `JacksonJsonCodec.pretty(Type.class)` (the plain `JacksonJsonCodec` is compact); `JacksonYamlCodec`
+> is inherently readable. See the YAML section below and [[Codecs]].
 
 ---
 
@@ -99,13 +88,13 @@ data/
 ```
 
 The filename is `key.toString()` plus the codec's file extension (`.json` / `.yml`). Path-separator
-characters in a key (`/`, `\`, `:`) are sanitised to `_` to prevent directory traversal; to keep
-**one file per key** when two distinct keys would sanitise to the same name, a short hash of the
-original key is appended. A key long enough to overflow the OS filename/path limit is likewise
-**hash-truncated** — a short prefix plus a stable hash of the full key — so it still maps to exactly
-one file and stays portable across filesystems. The key contract is otherwise the same as everywhere —
-a stable, unique `toString()` of **≤ 255 characters** — see [[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must
-match `^[a-zA-Z][a-zA-Z0-9_]*$`.
+characters (`/`, `\`, `:`) are sanitised to `_` to prevent directory traversal; when two distinct keys
+would sanitise to the same name, a short hash of the original key is appended to keep **one file per
+key**. An over-long key is **hash-truncated** — a short prefix plus a stable hash of the full key — so
+it still maps to exactly one file and stays portable across filesystems. The key contract is otherwise
+the usual one — a stable, unique `toString()` of **≤ 255 characters** — see
+[[Entities, Keys & Collections|Entities-Keys-and-Collections]]. Collection names must match
+`^[a-zA-Z][a-zA-Z0-9_]*$`.
 
 > 📌 **Note** — writes are **crash-atomic**. Each save goes to a sibling `.tmp` file and is then moved
 > over the target with `ATOMIC_MOVE` (falling back when the filesystem can't do an atomic move), so
@@ -144,8 +133,8 @@ score: 100
 > local-file store into SQL, change the codec mid-transfer with the two-arg
 > `descriptor(srcDesc, dstDesc)` form — see [[Moving Data Between Backends]] and [[Codecs]].
 
-For JSON, `JacksonJsonCodec.pretty(Type.class)` gives indented, human-readable output (the plain
-`JacksonJsonCodec` is compact). YAML is inherently readable.
+For JSON, `JacksonJsonCodec.pretty(Type.class)` gives indented output (the plain `JacksonJsonCodec`
+is compact).
 
 ---
 
@@ -168,8 +157,8 @@ Crucially, the backend still **validates index declarations** before scanning:
 > SQL/Mongo (which genuinely require the declaration). Declare the field with
 > `.index(IndexHint.<type>("..."))` or `@Indexed`. See [[Indexing & Queries|Indexing-and-Queries]].
 
-So declare your queryable fields the same way you would for any backend — the declaration is what
-keeps your data-access code portable, even though local files don't build an actual index from it.
+Declare queryable fields the same way you would for any backend — the declaration keeps your
+data-access code portable, even though local files build no actual index from it.
 
 ---
 

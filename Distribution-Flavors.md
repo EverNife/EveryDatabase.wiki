@@ -36,8 +36,8 @@ dependencies {
 
 ## `everydatabase-core` — the recommended flavor
 
-The library with every backend dependency declared as an ordinary POM dependency. It works out of the box,
-and you keep full control through standard dependency management. The POM scopes encode the API boundary:
+Every backend dependency is an ordinary POM dependency. It works out of the box, and you keep full
+control through standard dependency management. The POM scopes encode the API boundary:
 
 | Scope | Dependencies | Why |
 |---|---|---|
@@ -45,8 +45,8 @@ and you keep full control through standard dependency management. The POM scopes
 | `implementation` | `jackson-dataformat-yaml`, HikariCP | internal machinery |
 | `runtimeOnly` | H2, `mysql-connector-j`, `postgresql` | JDBC drivers — needed at runtime, not at compile time |
 
-The published `everydatabase-core` POM therefore carries the **full runtime set** — that's the point: it's
-the recommended flavor, and you downgrade or upgrade any of them via normal dependency management.
+The published POM therefore carries the **full runtime set** — that's the point: you downgrade or
+upgrade any of them via normal dependency management.
 
 > 📌 **Note** — `slf4j-api` is **`compileOnly`** by design: the library must be shadeable without dragging
 > a logging framework. Its runtime presence is probed reflectively (see [[Logging & Diagnostics|Logging-and-Diagnostics]]). Don't
@@ -86,8 +86,8 @@ implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.0.6') {
 
 `everydatabase-core` plus a small coordinator (package `br.com.finalcraft.everydatabase.libby`) that
 downloads the canonical, **non-relocated** libraries at runtime via
-[Libby](https://github.com/AlessioDP/libby). Your jar stays tiny, and the POM depends on `core` with the
-transitive set excluded, so nothing heavy enters your build-time graph either.
+[Libby](https://github.com/AlessioDP/libby). Your jar stays tiny, and the POM depends on `core` with
+the transitive set excluded, so nothing heavy enters your build-time graph.
 
 > 📌 **Note** — Libby does **not** resolve transitive dependencies, so `EveryDatabaseDependencies`
 > enumerates the full flat dependency tree of `everydatabase-core` explicitly. The versions there must stay
@@ -111,8 +111,8 @@ public void onLoad() {
 
 `loadAll(manager)` covers every backend: the Jackson JSON + YAML stacks, the SQL pool stack
 (HikariCP + slf4j-api), the embedded H2 engine, the MongoDB driver, **and** the JDBC drivers for
-MySQL/MariaDB and PostgreSQL. Slimmer setups can compose narrower bundles instead — re-listing a jar across
-bundles is harmless (already-downloaded files are reused, already-added classpath URLs ignored):
+MySQL/MariaDB and PostgreSQL. Slimmer setups compose narrower bundles instead — re-listing a jar
+across bundles is harmless (downloaded files are reused, added classpath URLs ignored):
 
 | Bundle | Loads |
 |---|---|
@@ -159,10 +159,10 @@ EveryDatabaseDependencies.loadPostgresDriver(manager);
 
 ## A note on the MySQL driver and GPL
 
-`mysql-connector-j` is **GPLv2** (with the Universal FOSS Exception). This project never redistributes it
-inside its own artifacts: `core` references it only as POM metadata (the end user's build resolves it), and
-`libby` downloads it from Maven Central on the end user's machine — neither is redistribution. So you always
-get the MySQL/MariaDB driver, and the GPL terms never attach to EveryDatabase itself.
+`mysql-connector-j` is **GPLv2** (with the Universal FOSS Exception). This project never redistributes
+it inside its own artifacts: `core` references it as POM metadata (your build resolves it), and `libby`
+downloads it from Maven Central on your machine — neither is redistribution. So you always get the
+MySQL/MariaDB driver, and the GPL terms never attach to EveryDatabase itself.
 
 ---
 

@@ -4,7 +4,7 @@
 `IndexHint` factories — and reading through them with `findBy` and the composable `Query` API
 (`eq` / `range` / `in` / `and`). Indexes are **declared, not implicit**: a field is queryable only
 after you say so, and querying an undeclared field throws on **every** backend. Plain key/CRUD reads
-are on [[CRUD Operations]].
+live on [[CRUD Operations]].
 
 ---
 
@@ -46,7 +46,7 @@ List<TestPlayer> top = repo.query(
 
 ## Two ways to declare an index
 
-A field becomes queryable in exactly one of two ways. They can be combined on the same entity.
+A field becomes queryable in one of two ways, combinable on the same entity.
 
 ### 1. `@Indexed` annotations (auto-detected)
 
@@ -86,10 +86,10 @@ The `FieldType` is inferred from the field's declared Java type: `String` → ST
 `int`/`Integer` → INT, `long`/`Long` → LONG, `float`/`double` (+ boxed) → DOUBLE,
 `boolean`/`Boolean` → BOOLEAN, `Instant`/`LocalDateTime` → TIMESTAMP.
 
-> ⚠️ **Gotcha** — for a **nested** `path` (e.g. `"location.world"`), the annotated field's own Java
-> type (`Location`) doesn't match the indexed value's type (`String`), so the scanner can't infer it.
-> You **must** set `type` explicitly. An annotated field whose type can't be mapped and has no
-> explicit `type` throws `IllegalArgumentException` at `build()`.
+> ⚠️ **Gotcha** — for a **nested** `path` (e.g. `"location.world"`), the annotated field's Java type
+> (`Location`) doesn't match the indexed value's type (`String`), so the scanner can't infer it — set
+> `type` explicitly. An annotated field whose type can't be mapped and has no explicit `type` throws
+> `IllegalArgumentException` at `build()`.
 
 ### 2. Manual `IndexHint` factories (on the builder)
 
@@ -128,14 +128,14 @@ Modifiers return a new immutable hint: `IndexHint.string("name").asDescending()`
 
 ### Combining the two — and the duplicate rule
 
-You can mix manual `.index(...)` calls with `@Indexed` annotations on the same entity. But if the
-**same field path** appears in both, `build()` throws (`IllegalStateException`, duplicate index
-hint) — declare each path exactly once.
+Mix manual `.index(...)` calls with `@Indexed` annotations on the same entity. But if the **same
+field path** appears in both, `build()` throws (`IllegalStateException`, duplicate index hint) —
+declare each path exactly once.
 
-> 📌 **Note** — indexes are **reconciled automatically**. Add a new hint to an existing
-> collection and the backend `ALTER`s the column/index in and backfills it from existing rows the next
-> time the repository is opened; remove a hint and the backing index is dropped. No manual migration
-> needed (that's separate from `migrate()` — see [[Schema Migrations]]).
+> 📌 **Note** — indexes are **reconciled automatically**. Add a hint to an existing collection and
+> the backend `ALTER`s the column/index in and backfills it from existing rows the next time the
+> repository is opened; remove a hint and the backing index is dropped. No manual migration needed
+> (separate from `migrate()` — see [[Schema Migrations]]).
 
 ---
 
@@ -203,10 +203,10 @@ The operators:
 
 ## Ordering & pagination (`QueryOptions`)
 
-`query` has a second overload that takes a `QueryOptions` — result **ordering** and **pagination**
-(`limit`/`offset`) pushed down to the storage, so you fetch a sorted page or a top-N instead of
-loading the whole collection and sorting in memory. Pair it with `Query.all()` (matches every
-entity) for leaderboards and plain pages:
+A second `query` overload takes a `QueryOptions` — **ordering** and **pagination** (`limit`/`offset`)
+pushed down to the storage, so you fetch a sorted page or top-N instead of loading the whole
+collection and sorting in memory. Pair it with `Query.all()` (matches every entity) for leaderboards
+and plain pages:
 
 ```java
 CompletableFuture<List<V>> query(Query query, QueryOptions options);
@@ -228,8 +228,8 @@ delegates to.
 
 ### The cross-backend ordering contract
 
-Ordering and pagination behave **identically on every backend**, so a query keeps returning the same
-page after you swap the storage (the `[base]` ordering tests in
+Ordering and pagination behave **identically on every backend**, so a query returns the same page
+after you swap the storage (the `[base]` ordering tests in
 `core/src/test/java/.../modules/AbstractStorageTest.java` assert this on all backends at once):
 
 - **`orderBy` must be a declared index field** — same rule as query conditions; an undeclared field
@@ -278,7 +278,7 @@ long inNether = repo.count(Query.eq("world", "world_nether")).join();   // filte
 
 For deep paging or "load more" / infinite scroll, `queryAfter` seeks by the **position** of the last
 row instead of an offset — it never scans-and-discards a prefix, so it stays fast at any depth. It
-returns a forward-only `Slice` with **no total**, stable under concurrent inserts/deletes:
+returns a forward-only `Slice` with **no total**, stable under concurrent writes:
 
 ```java
 Cursor cursor = Cursor.start("score", IndexHint.Order.DESCENDING);
@@ -304,9 +304,9 @@ tie-break order applies — so cursor paging is consistent across every backend.
 
 ## TIMESTAMP fields are epoch-millis everywhere
 
-A `timestamp` index accepts `Instant` or `LocalDateTime` in queries, and the entity field itself may
-be a Java `long` (epoch millis), an `Instant`, or a `LocalDateTime`. **Every backend stores and
-compares the value as epoch-milliseconds** — SQL just uses a native date column type so values stay
+A `timestamp` index accepts `Instant` or `LocalDateTime` in queries; the entity field itself may be
+a Java `long` (epoch millis), an `Instant`, or a `LocalDateTime`. **Every backend stores and
+compares the value as epoch-milliseconds** — SQL uses a native date column type so values stay
 human-readable in DB tools; InMemory and the file backends keep a `Long` internally.
 
 ```java
@@ -325,10 +325,10 @@ repo.query(Query.range("createdAt", null, someInstant)).join();   // before some
 
 ## Undeclared fields are rejected — on every backend
 
-A query (via `findBy` or `query`) against a field that was **not** declared as an index throws
-`IllegalArgumentException` at execution time. This holds on **every** backend, including the file
-backends (LocalFile and GroupedFile) — which have no real index and answer declared-field queries with
-a correct-but-slow full scan, yet still validate the declaration first and reject undeclared fields.
+A query (via `findBy` or `query`) against a field **not** declared as an index throws
+`IllegalArgumentException` at execution time — on **every** backend, including the file backends
+(LocalFile and GroupedFile), which have no real index and answer declared-field queries with a
+correct-but-slow full scan yet still validate the declaration first.
 
 ```java
 // 'mood' was never declared as an index:
@@ -351,10 +351,10 @@ How each backend executes a valid query:
   validating the field is declared.
 
 On the map/scan backends (InMemory, LocalFile, GroupedFile) a query value is **coerced to the hint's
-type** before matching (their lookups compare with `equals`), so `Query.eq("score", 100L)` against an
+type** before matching (lookups compare with `equals`), so `Query.eq("score", 100L)` against an
 `INT`-typed field still matches the stored `Integer 100` — the same result JDBC/BSON give natively on
 SQL/Mongo. A **`range` bound of a different numeric type** is likewise handled: a bound wider than the
-field's boxed type (e.g. a `Long` bound on an `INT`-typed field) is compared **numerically** rather than
+field's boxed type (e.g. a `Long` bound on an `INT` field) is compared **numerically** rather than
 throwing, matching SQL `BETWEEN` — so a range that works on SQL keeps working on the scan backends.
 
 ---

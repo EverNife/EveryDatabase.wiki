@@ -1,13 +1,12 @@
 # Caching & References (`everydatabase-manager`)
 
-**What this page covers:** the optional `everydatabase-manager` add-on — typed references between
-entities (`Ref<K, V>`) and per-type caching (`CachingManager`) that sit *in front of* the core. By
-the end you can hold a `Guild` instead of a raw `UUID`, cache hot entities with a policy you
-control, and even reference entities that live in a **different database** — without turning the
-library into an ORM.
+**What this page covers:** the optional `everydatabase-manager` add-on — typed references
+(`Ref<K, V>`) and per-type caching (`CachingManager`) that sit *in front of* the core. Hold a
+`Guild` instead of a raw `UUID`, cache hot entities with a policy you control, and reference
+entities in a **different database** — without turning the library into an ORM.
 
-> 📌 **Note** — this is a separate artifact you opt into. The core stays untouched; everything here
-> is a thin façade over a `Repository`. If you only need plain CRUD, you don't need this module.
+> 📌 **Note** — a separate artifact you opt into. The core stays untouched; everything here is a
+> thin façade over a `Repository`. If you only need plain CRUD, you don't need this module.
 
 ---
 
@@ -74,10 +73,10 @@ This is the whole design, and keeping the two apart is what makes it composable:
 | **The wiring** | `RefRegistry` | `entity type → its manager`, **per context** — the registry a `Ref` is bound to |
 
 A `Ref` holds no entity and no cache — only a key, the target type, and the `RefRegistry` it is bound
-to. When you resolve it, it looks up the entity type's manager **in that registry** and asks *that*
-manager (its cache, its backend, its policy). There is no global registry: each context owns its own
-(see [Multiple registries](#multiple-registries--one-type-many-registries) below). The `Ref*` and
-`Cache*` naming families stay separate on purpose.
+to. Resolving it looks up the entity type's manager **in that registry** and asks *that* manager (its
+cache, its backend, its policy). There is no global registry: each context owns its own (see
+[Multiple registries](#multiple-registries--one-type-many-registries) below). The `Ref*` and `Cache*`
+naming families stay separate on purpose.
 
 ```mermaid
 flowchart LR
@@ -99,9 +98,9 @@ Everything hangs off a `RefRegistry`. Make one per context (a plugin, a subsyste
 RefRegistry refRegistry = new RefRegistry();
 ```
 
-> 📌 **Note** — there is **no global registry**, on purpose. A shared static default would let two
-> plugins register a manager for the same type and silently collide (last-writer-wins). Owning your
-> registry makes that impossible. For a single-plugin app, one registry is all you need.
+> 📌 **Note** — there is **no global registry**, on purpose: a shared static default would let two
+> plugins register a manager for the same type and silently collide (last-writer-wins). One registry
+> is all a single-plugin app needs.
 
 ## Step 1 — a ref-aware codec
 
@@ -113,10 +112,10 @@ entity that *contains* `Ref` fields:
 .codec(refRegistry.codec(Guild.class))  // ref-aware codec bound to 'refRegistry'
 ```
 
-> 📌 **Note** — only entities that *hold* `Ref` fields strictly need the ref-aware codec; a leaf
-> entity with no refs can use a plain `JacksonJsonCodec` (reading it through `refRegistry.codec(...)` is
-> harmless too). `:core` can't depend on `:manager`, which is exactly why this ref-aware codec lives
-> in the manager module rather than being baked into core's codecs. See [[Codecs]].
+> 📌 **Note** — only entities that *hold* `Ref` fields strictly need it; a leaf entity with no refs
+> can use a plain `JacksonJsonCodec` (reading it through `refRegistry.codec(...)` is harmless too).
+> `:core` can't depend on `:manager`, which is why this codec lives in the manager module rather than
+> in core. See [[Codecs]].
 
 On disk the result is byte-for-byte what storing the raw key would produce — no embedded object, no
 `@JsonIgnore` tricks:
@@ -173,8 +172,8 @@ Guild g = player.getGuild().join();                             // blocks only o
 ```
 
 After the first resolution a `Ref` **memoizes the live cache cell**, so later reads are lock-free
-(no registry lookup, no map lookup) and — because the cell updates in place — always observe the
-latest value. A long-held `Ref` (say, on an online player) behaves like a self-refreshing handle.
+and — because the cell updates in place — always observe the latest value. A long-held `Ref` (say,
+on an online player) behaves like a self-refreshing handle.
 
 You can also read straight off the manager when you have keys rather than refs:
 
@@ -332,8 +331,8 @@ all six real backends in [`MultiBackendRefExampleTest`][multi].
 
 Because there is **no global registry**, two independent contexts (two plugins, two authors) can each
 register a manager for the **same** entity type, backed by **different** storages, and never collide.
-A `Ref` resolves only against the registry it was bound to (by the codec that read it), so the same
-key resolves to different data in different registries:
+A `Ref` resolves only against the registry it was bound to, so the same key resolves to different data
+in different registries:
 
 ```java
 // Two registries, each its own registry + its own stores. Both register a Player manager — same type!
@@ -349,22 +348,16 @@ lobbyProfile.getChampion().resolve();      // -> lobbyStore's Player (same id, d
 ```
 
 This is impossible with a single global `Class → resolver` map: the second `Player` manager would
-overwrite the first, and you'd only discover it at runtime in production. Dropping the global default
-turns that silent collision into a thing that *can't happen* — and within one registry a second,
-different manager for a type is rejected with a throw, never silently overwritten.
+overwrite the first, discoverable only at runtime. Dropping the global default makes that collision
+*can't-happen* — and within one registry, a second different manager for a type is rejected with a
+throw, never silently overwritten.
 
 > 🧭 **Decision** — **one registry** for a single-plugin app (make it at startup, pass it to your
 > codecs and managers). **One registry per subsystem** when independent modules each own their refs.
 > Never share a registry across modules that don't trust each other's type usage.
 
-A full two-subsystem example (`SurvivalProfile`/`LobbyProfile` sharing the `Player` and `Wallet` types
-across separate registries and backends) lives in [`MultiBackendRefExampleTest`][multi]
-(`two_subsystems_resolve_the_same_types_through_their_own_registries`).
-
-Want the opposite of full isolation - share *some* types while keeping others private? Chain a
-registry to a parent with `new RefRegistry(parent)`: registration stays local, but resolution falls
-back up to the shared parent ("private-then-shared", still no global map). See [[Caching Managers]] →
-Parent registries.
+The full two-subsystem example and the parent-chaining variant (share *some* types, keep others
+private, via `new RefRegistry(parent)`) live on **[[One Entity, Many Databases|One-Entity-Many-Databases]]**.
 
 ---
 
@@ -392,9 +385,9 @@ the count). `repository()` gives you the uncached backend for queries or cache-b
 ## Non-goals
 
 No eager fetch, no lazy proxies, no hidden I/O, no implicit joins, no entity-graph mapping, no
-*automatic* dirty tracking (write-back is opt-in and manual - you set the flag yourself; see
-[[Caching Managers]]). Resolution is always explicit (`peek`/`resolve`) and batchable (`getAll`). The
-cache is opt-in; freshness is a knob you own.
+*automatic* dirty tracking (write-back is opt-in — you set the flag yourself; see [[Caching Managers]]).
+Resolution is always explicit (`peek`/`resolve`) and batchable (`getAll`). The cache is opt-in;
+freshness is a knob you own.
 
 ---
 

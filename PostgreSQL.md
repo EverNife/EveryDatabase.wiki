@@ -46,10 +46,9 @@ blocking variants. See [[The Async API]].
 
 ## ⚠️ Use `createPostgreSQL`, not the generic `create`
 
-This is the single most important thing to get right. `SqlConfig` is shared by MySQL/MariaDB,
-PostgreSQL, and H2 — the **dialect comes from the storage subclass, not the config**. The generic
-`Storages.create(SqlConfig)` can't tell them apart, so it **always falls back to the MySQL/MariaDB
-dialect** for any `SqlConfig`:
+`SqlConfig` is shared by MySQL/MariaDB, PostgreSQL, and H2 — the **dialect comes from the storage
+subclass, not the config**. The generic `Storages.create(SqlConfig)` can't tell them apart, so it
+**always falls back to the MySQL/MariaDB dialect**:
 
 ```java
 // ✅ correct — PostgreSQL dialect

@@ -22,8 +22,8 @@ That's it: a single JDK 25 builds, tests, and runs everything. The published jar
 **Java 8** — the build arranges that for you (see [Jabel](#how-modern-java-syntax-becomes-java-8-bytecode)
 below). No second JDK to configure by hand.
 
-> 📌 **Note** — the wrapper pins **Gradle 9.5.1**, which launches on a JDK 25 launcher directly.
-> Always invoke through `./gradlew` (PowerShell: `.\gradlew`) so the wrapped version is used.
+> 📌 **Note** — the wrapper pins **Gradle 9.5.1**, which runs on a JDK 25 launcher directly. Always
+> invoke through `./gradlew` (PowerShell: `.\gradlew`) so the wrapped version is used.
 
 ---
 
@@ -42,8 +42,8 @@ below). No second JDK to configure by hand.
 
 ## How modern Java syntax becomes Java 8 bytecode
 
-EveryDatabase is **authored in modern Java but ships Java 8 bytecode**. The whole arrangement lives
-centrally in the root `build.gradle` and applies to `:core`, `:libby`, `:manager`, and `:manager-jedis`:
+EveryDatabase is **authored in modern Java but ships Java 8 bytecode**. The arrangement lives centrally
+in the root `build.gradle` and applies to `:core`, `:libby`, `:manager`, and `:manager-jedis`:
 
 - The project-wide **toolchain is Java 25** (`languageVersion = JavaLanguageVersion.of(25)`) — it
   compiles and runs everything, production *and* tests, with the full modern API available to tests.
@@ -67,14 +67,14 @@ configure([project(':core'), project(':libby'), project(':manager'), project(':m
 }
 ```
 
-Two consequences worth internalizing before you touch production code:
+Two consequences to internalize before touching production code:
 
-> ⚠️ **Gotcha** — production code may use modern **syntax**, but must stay Java-8-runtime-safe: **no
-> Java 9+ library APIs.** `options.release = 8` enforces this at compile time. (This is why, e.g.,
-> `StorageExecutors` *reflects* `newVirtualThreadPerTaskExecutor` instead of calling it directly —
-> the API doesn't exist on a Java 8 floor.) Test code is unrestricted up to Java 25.
+> ⚠️ **Gotcha** — production code may use modern **syntax** but must stay Java-8-runtime-safe: **no Java 9+
+> library APIs.** `options.release = 8` enforces this at compile time. (Hence `StorageExecutors` *reflects*
+> `newVirtualThreadPerTaskExecutor` instead of calling it directly — the API doesn't exist on a Java 8
+> floor.) Test code is unrestricted up to Java 25.
 
-> ⚠️ **Gotcha** — there is **no second JDK**. The FinalCraft Jabel fork rides JDK 25's javac (unlike the
+> ⚠️ **Gotcha** — there is **no second JDK**. The FinalCraft Jabel fork rides JDK 25's javac (unlike
 > upstream Jabel, which only worked up to JDK 17), so production and tests compile on the single Java 25
 > toolchain — Gradle does **not** auto-detect a JDK 17. Don't "simplify" the build by deleting the
 > `compileJava` override — it's what keeps the Java 8 target.
@@ -101,7 +101,7 @@ Run one class or one method:
 ./gradlew :core:test --tests "*MariaDbStorageTest.inTransaction_commit_savesAreVisible"
 ```
 
-Full test mechanics — Docker compose, throwaway databases, the self-skip behavior — are on
+Full test mechanics — Docker compose, throwaway databases, self-skip behavior — are on
 [[Running the Tests]].
 
 > 📌 **Note** — `-parameters` is set on both `compileJava` and `compileTestJava`, so parameter names
@@ -111,7 +111,7 @@ Full test mechanics — Docker compose, throwaway databases, the self-skip behav
 
 ## Publishing locally
 
-To consume your local build from another project on the same machine, publish to your Maven cache
+To consume your local build from another project on the same machine, publish to the Maven cache
 (`~/.m2/repository`):
 
 ```bash

@@ -1,11 +1,11 @@
 # Cross-Process Cache Sync (`CacheSync`)
 
 **What this page covers:** how to keep [[Caching Managers|Caching-Managers]] fresh when **several
-application instances share one backend**. A `CachingManager` only ever sees its *own* writes, so when
-instance A updates an entity, instances B…N keep serving their stale cached copy until TTL. `CacheSync`
-closes that gap — it's the **single entry point** that wires a backend-native *push* feed
-(`ChangeFeedStorage`) where one exists, and falls back to *polling* (`PollingCacheSync`) where it
-doesn't, so the **same wiring works on any backend**.
+application instances share one backend**. A `CachingManager` only sees its *own* writes, so when
+instance A updates an entity, instances B…N serve their stale copy until TTL. `CacheSync` closes that
+gap — the **single entry point** that wires a backend-native *push* feed (`ChangeFeedStorage`) where
+one exists and falls back to *polling* (`PollingCacheSync`) where it doesn't, so the **same wiring
+works on any backend**.
 
 > 📌 **Note** — this lives in the optional `everydatabase-manager` add-on (`…manager.sync`), on top of
 > a core capability (`…changefeed`). It is **complementary to [[Optimistic Locking]]**: optimistic
@@ -51,9 +51,9 @@ CacheSync sync = CacheSync.attach(storage)
 sync.close();
 ```
 
-That's the whole integration. A write through **any** instance now invalidates the same entity's cache
-in **every** other instance bound through `CacheSync`. You **don't need to know your backend**:
-switching MySQL → Mongo is no code change, it just gets faster (push instead of poll).
+That's the whole integration. A write through **any** instance now invalidates that entity's cache in
+**every** other instance bound through `CacheSync`. You **don't need to know your backend**: switching
+MySQL → Mongo is no code change, it just gets faster (push instead of poll).
 
 > See it end-to-end in the tests: the backend-agnostic [`AbstractCacheSyncTest`][abstract] (a
 > writer+reader pair on one shared DB), plus [`CacheSyncTest`][synctest] (routing/own-origin) and
@@ -64,12 +64,11 @@ switching MySQL → Mongo is no code change, it just gets faster (push instead o
 ## How it decides: push vs poll
 
 `CacheSync` hides *which* mechanism a backend uses. It groups bound managers by their **change
-source** — the storage you passed to `attach(storage)`, or (under `auto()`) each manager's own
+source** — the storage passed to `attach(storage)`, or (under `auto()`) each manager's own
 `CachingManager.storage()` — and per group picks:
 
 - **Push** — if that source implements **`ChangeFeedStorage`** (MongoDB, PostgreSQL, InMemory), it
-  `subscribe`s to the backend-native change feed. Events arrive as the writes happen; `pollEvery` is
-  ignored.
+  `subscribe`s to the native change feed. Events arrive as writes happen; `pollEvery` is ignored.
 - **Poll** — otherwise (MySQL/MariaDB, H2, LocalFile, GroupedFile) it runs a **`PollingCacheSync`**
   every `pollEvery(...)` interval, version-checking the keys currently in the cache.
 
@@ -109,16 +108,15 @@ A few footnotes:
   needed for [[Transactions]]); the docker-compose Mongo is a 1-node replica set, so the Mongo sync
   tests run by default.
 - **PostgreSQL** needs zero extra infra (`pg_notify` after each write, a dedicated listener
-  connection), but it's **fire-and-forget**: an instance disconnected during a `NOTIFY` misses it →
-  pair the managers with a `CachePolicy.ttl(...)` as the safety net.
-- **MySQL/MariaDB** has no native pub/sub — polling is the intended path there.
+  connection), but is **fire-and-forget**: an instance disconnected during a `NOTIFY` misses it →
+  pair the managers with a `CachePolicy.ttl(...)` safety net.
+- **MySQL/MariaDB** has no native pub/sub — polling is the intended path.
 - **H2 / LocalFile / GroupedFile** are embedded/single-node, so cross-process sync is mostly moot;
   polling there catches **deletes only** because they don't enforce `lock_version` (every existing key
-  reports version `0`, so an in-place update is invisible to the poller — see
-  [[Optimistic Locking]]).
-- **Jedis pub/sub** (the **Transport** column) is an **opt-in** third mechanism that gives the feedless
-  backends *real push* (lower latency than polling, and no per-key version-check load on the DB). See
-  [the pub/sub transport section](#jedis-transport) below — and the rule of thumb on **when it's worth it**.
+  reports version `0`, so an in-place update is invisible to the poller — see [[Optimistic Locking]]).
+- **Jedis pub/sub** (the **Transport** column) is an **opt-in** third mechanism giving the feedless
+  backends *real push* (lower latency than polling, no per-key version-check load on the DB). See
+  [the pub/sub transport section](#jedis-transport) below.
 
 ---
 
@@ -146,8 +144,8 @@ A listener receives immutable `ChangeEvent`s carrying just enough to act — **n
 | `version()` | `long` | the `lock_version` after the change, or `-1` when unknown/unversioned |
 | `originId()` | `String` | the producing instance's `originId()`, or empty when the source can't attribute it |
 
-You normally never touch this directly — `CacheSync` subscribes for you. The raw subscription is the
-escape hatch if you want to drive something other than a cache:
+You normally never touch this — `CacheSync` subscribes for you. The raw subscription is the escape
+hatch to drive something other than a cache:
 
 ```java
 if (storage instanceof ChangeFeedStorage feed) {
@@ -200,9 +198,9 @@ CacheSync sync = CacheSync.auto()
 ## Pub/sub transport over Redis/Valkey (`everydatabase-manager-jedis`)
 
 The third mechanism: an **explicit pub/sub transport**, decoupled from the data backend. Where a backend
-has **no native feed** (MySQL/MariaDB, H2, LocalFile, GroupedFile), `CacheSync` would otherwise fall
-back to **polling**; a transport replaces that poll with **real push** over a Redis/Valkey channel —
-lower latency, and no periodic `versions(...)` load on your database.
+has **no native feed** (MySQL/MariaDB, H2, LocalFile, GroupedFile), `CacheSync` would otherwise poll; a
+transport replaces that poll with **real push** over a Redis/Valkey channel — lower latency, no periodic
+`versions(...)` load on your database.
 
 > 🧭 **When is it worth it?**
 > - ✅ **Use it on a feedless backend** (MySQL/MariaDB/H2/...): the sweet spot. You go from "poll every
@@ -366,10 +364,10 @@ st.signalsReceived(); st.signalsApplied(); st.signalsSkippedOwnOrigin();
 st.signalsUnmapped(); st.parseFailures();
 ```
 
-> 📌 **Note** — while a transport's push is live, `mode()` (and `stats()`) report **`TRANSPORT_PUSH`**.
-> `TRANSPORT_FALLBACK_POLL` shows up **only** once the sync has actually fallen back to polling on a
-> transport drop — not when fallback is merely disabled or the transport hasn't reported connectivity
-> yet. So `TRANSPORT_PUSH` is the steady state of a wired-and-connected transport.
+> 📌 **Note** — while a transport's push is live, `mode()` (and `stats()`) report **`TRANSPORT_PUSH`**
+> — the steady state of a wired-and-connected transport. `TRANSPORT_FALLBACK_POLL` shows up **only**
+> once the sync has actually fallen back to polling on a transport drop — not when fallback is merely
+> disabled or the transport hasn't reported connectivity yet.
 
 Register a `CacheSyncObserver` to be notified on transitions (e.g. log "transport down → fallback"):
 
@@ -416,8 +414,8 @@ sync.bind(sessions, str -> Session.Id.parse(str));   // your own key parser
 ## Own-origin skip (and when to disable it)
 
 By default `CacheSync` **skips events this instance produced** — when `event.originId()` matches the
-attached storage's `originId()`. The reasoning: your own write already refreshed your own cache
-write-through, so re-invalidating it would just cause a wasted reload.
+attached storage's `originId()`. Your own write already refreshed your cache write-through, so
+re-invalidating it would just cause a wasted reload.
 
 ```java
 CacheSync.attach(storage).pollEvery(d).bind(guilds).includeOwnOrigin().start();
@@ -450,7 +448,7 @@ PollingCacheSync poller = PollingCacheSync.every(Duration.ofSeconds(10))
 ```
 
 Each tick reads the current `lock_version` of every bound manager's **currently cached** keys — a
-cheap key+version read, bounded by **cache size, not table size** — via the new repository primitive:
+cheap key+version read, bounded by **cache size, not table size** — via the repository primitive:
 
 ```java
 CompletableFuture<Map<K, Long>> versions(Collection<K> keys);   // key + version only, never the body
@@ -467,11 +465,10 @@ and then:
 - **Latency** is one poll interval — not instant.
 - **Updates need versioning.** Detecting an in-place update requires a versioned descriptor
   (`@OptimisticLock`). A non-versioned descriptor — or H2 — reports version `0` for every existing key,
-  so polling then catches **only deletes**. Use versioned entities for update propagation.
+  so polling then catches **only deletes**.
 - **First-observation gap.** A key is assumed as fresh as the backend the first time it is polled (it
-  was usually just loaded); a write landing in the brief window between a cache load and that key's
-  first poll can be missed. All later writes are caught — pair with a `CachePolicy.ttl(...)` if that
-  window matters.
+  was usually just loaded); a write in the brief window between a cache load and that key's first poll
+  can be missed. All later writes are caught — pair with a `CachePolicy.ttl(...)` if that window matters.
 
 > 💡 **Tip** — `pollOnce()` (on both `CacheSync` and `PollingCacheSync`) runs one cycle synchronously.
 > It's how the tests stay deterministic instead of waiting a tick; production relies on the scheduled

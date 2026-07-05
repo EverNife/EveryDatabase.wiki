@@ -2,8 +2,8 @@
 
 **What this page covers:** a one-screen index of the public surface — every factory, every
 `Repository` method, the descriptor builder, the query/index API, the capability interfaces, and the
-manager add-on. Skim it to find the call you need, then click through for the details. Signatures are
-real; semantics are paraphrased — the linked guide pages and the Javadoc are canonical.
+manager add-on. Skim for the call you need, then click through. Signatures are real; semantics are
+paraphrased — the linked guide pages and the Javadoc are canonical.
 
 > 📌 **Note** — every I/O call returns a `CompletableFuture`. Examples use `.join()` for brevity, but
 > you compose with `thenApply`/`thenCompose`; there are **no blocking variants**. See [[The Async API]].
@@ -254,8 +254,8 @@ Ref<UUID, Guild>             ref     = refRegistry.ref(guildId, Guild.class); //
 | `ref.join()` | yes | on cold miss | `V` or `null` |
 
 Build: `Ref.of(key, type, null)` (unbound — store-only), `Ref.of(key, type, registry)` /
-`refRegistry.ref(key, type)` (bound), `Ref.empty(type)`. Derive: `ref.withTtl(Duration)`,
-`ref.withPolicy(CachePolicy)`, `ref.withRegistry(RefRegistry)`.
+`refRegistry.ref(key, type)` (bound), `Ref.empty(type)`. Derive: `withTtl(Duration)` /
+`withPolicy(CachePolicy)` / `withRegistry(RefRegistry)`.
 
 **`CachingManager<K, V>`**: `resolve(key)` · `peek(key)` · `getAll(keys)` (N+1 antidote) · `preloadAll()`
 · `saveAndCache(v)` · `saveAllAndCache(values)` (batch write-through → `BatchSaveReport`) ·
@@ -263,18 +263,18 @@ Build: `Ref.of(key, type, null)` (unbound — store-only), `Ref.of(key, type, re
 `BatchSaveReport`) · `deleteAndEvict(key)` · `invalidate(key)` · `evict(key)` · `invalidateAll()` ·
 `clearCache()` · `purgeExpired()` · `repository()` · `cachedSize()`.
 
-**Write-back** (opt-in mutate-in-memory / flush-later): an entity opts in either by implementing
+**Write-back** (opt-in mutate-in-memory / flush-later): an entity opts in by implementing
 `IDirtyable` (`boolean isDirty()` · `void markClean()` · `void markDirty()`) or by annotating a
-`boolean` field with `@DirtyFlag` (keep the flag `transient` + `@JsonIgnore`; pick one, not both).
-**Dirty wins** - while dirty a cell is always served and never reloaded over (not by TTL, not by
-`invalidate`). `seedIfAbsent` + mutate + `flushDirty()` is
-the loop. `BatchSaveReport<K>` lists **failures only**: `isEmpty()` · `hasFailures()` · `failures()` ·
-`conflictedKeys()` (cells evicted) · `erroredKeys()` (cells kept); each `KeyOutcome<K>` has `key()` ·
-`status()` (`SAVED`/`CONFLICT`/`ERROR`) · `error()`. See [[Caching Managers]].
+`boolean` field with `@DirtyFlag` (keep it `transient` + `@JsonIgnore`; pick one, not both).
+**Dirty wins** — while dirty a cell is always served and never reloaded over (not by TTL, not by
+`invalidate`). The loop is `seedIfAbsent` + mutate + `flushDirty()`. `BatchSaveReport<K>` lists
+**failures only**: `isEmpty()` · `hasFailures()` · `failures()` · `conflictedKeys()` (cells evicted) ·
+`erroredKeys()` (cells kept); each `KeyOutcome<K>` has `key()` · `status()`
+(`SAVED`/`CONFLICT`/`ERROR`) · `error()`. See [[Caching Managers]].
 
-**Parent registries**: `new RefRegistry(parent)` chains to a parent - `parent()`, `resolver(type)`
+**Parent registries**: `new RefRegistry(parent)` chains to a parent — `parent()`, `resolver(type)`
 falls back **up** the chain (`register`/`manager` stay local), `isRegistered(type)` (local) vs
-`isRegisteredInChain(type)` (walks the chain). Private-then-shared: keep the chain shallow (yours ->
+`isRegisteredInChain(type)` (walks the chain). Private-then-shared: keep the chain shallow (yours →
 shared).
 
 **Freshness vs capacity**: `CachePolicy.always()` / `ttl(Duration)` / `noCache()` (per-read,

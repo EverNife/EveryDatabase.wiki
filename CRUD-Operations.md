@@ -38,7 +38,7 @@ boolean deleted          = repo.delete(id).join();        // true (it existed)
 > `thenApply` / `thenCompose` / `thenAccept` instead of blocking — failures surface as the cause of
 > a `CompletionException`. The whole model is on [[The Async API]].
 
-`TestPlayer` here mirrors the real test entity
+`TestPlayer` mirrors the real test entity
 (`core/src/test/java/br/com/finalcraft/everydatabase/data/TestPlayer.java`): a `@Data`
 `@NoArgsConstructor` POJO with `uuid` / `name` / `score`. Any Jackson-serializable class with a
 no-arg constructor works — see [[Defining Entities]] and [[Codecs]].
@@ -59,7 +59,7 @@ no-arg constructor works — see [[Defining Entities]] and [[Codecs]].
 | `all` | `all()` | `CompletableFuture<Stream<V>>` — every entity |
 
 The interface lives at `core/.../Repository.java`. Get one `Repository` per descriptor from a live
-`Storage`; the storage caches it, so `storage.repository(sameDescriptor)` hands back the same object.
+`Storage`; it's cached, so `storage.repository(sameDescriptor)` hands back the same object.
 
 ---
 
@@ -71,8 +71,8 @@ The interface lives at `core/.../Repository.java`. Get one `Repository` per desc
 CompletableFuture<Optional<TestPlayer>> find(UUID key);
 ```
 
-A miss is an **empty `Optional`**, never a thrown exception. Idiomatic handling composes off the
-future rather than blocking:
+A miss is an **empty `Optional`**, never a thrown exception. Compose off the future rather than
+blocking:
 
 ```java
 repo.find(id)
@@ -106,9 +106,8 @@ CompletableFuture<Boolean> exists(UUID key);
 CompletableFuture<Long>    count();
 ```
 
-`exists` is a cheaper "is this key present?" than `find(...).thenApply(Optional::isPresent)` —
-backends answer it without materializing the entity. `count()` is the total number of stored
-entities in the collection.
+`exists` is cheaper than `find(...).thenApply(Optional::isPresent)` — backends answer it without
+materializing the entity. `count()` is the total number of stored entities in the collection.
 
 ### `all` — stream every entity
 
@@ -116,7 +115,7 @@ entities in the collection.
 CompletableFuture<Stream<TestPlayer>> all();
 ```
 
-The future yields a `Stream` that backends materialize internally (paginating large datasets), so
+The future yields a `Stream` that backends materialize internally (paginating large datasets);
 consume it promptly:
 
 ```java
@@ -160,7 +159,7 @@ instead of overwriting — see [[Optimistic Locking]].
 CompletableFuture<Void> saveAll(Collection<TestPlayer> entities);
 ```
 
-Same upsert semantics, but backends optimize the batch instead of issuing N round-trips:
+Same upsert semantics, but backends optimize the batch instead of N round-trips:
 
 - **SQL** (MySQL/MariaDB/PostgreSQL/H2) — a single JDBC batch with a cached upsert-SQL string.
 - **MongoDB** — a `bulkWrite` of `ReplaceOneModel`s, chunked at 1000 (non-versioned path).
@@ -212,7 +211,7 @@ all.join();
 ## Composing without blocking
 
 Because everything is a `CompletableFuture`, CRUD calls chain into pipelines that never block a
-thread until you ask them to:
+thread until you ask:
 
 ```java
 // "Load Alice, bump her score, save her back" — fully async.

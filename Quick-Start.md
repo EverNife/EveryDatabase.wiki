@@ -2,9 +2,8 @@
 
 ### Basic Usage
 
-- The entire lifecycle of the project is: **describe → open → use → close.**
-- Everything between `init()` and `close()` is backend-agnostic.
-- We use POJO (Plain Old Java Object) as entity contracts.
+The lifecycle is **describe → open → use → close**. Everything between `init()` and `close()` is
+backend-agnostic. Entities are plain POJOs.
 
 ```java
 import br.com.finalcraft.everydatabase.*;
@@ -63,9 +62,8 @@ storage.close().join();
 
 ## Why `.join()` everywhere?
 
-Every I/O call returns a `CompletableFuture` — there are **no blocking variants**. `.join()` simply
-waits for the result, which keeps these examples short. In real code you usually *compose* instead of
-blocking:
+Every I/O call returns a `CompletableFuture` — there are **no blocking variants**. `.join()` waits for
+the result, keeping these examples short. In real code you *compose* instead of blocking:
 
 ```java
 repo.find(aliceId)
@@ -81,8 +79,8 @@ when you `.join()`). The full async model — composition, exception handling, t
 
 ## Swapping the backend is one line
 
-Everything from `storage.repository(PLAYERS)` downward is identical regardless of engine. To move the
-same code onto MongoDB, change only how you open the storage:
+Everything from `storage.repository(PLAYERS)` downward is identical on every engine. To move onto
+MongoDB, change only how you open the storage:
 
 ```java
 import br.com.finalcraft.everydatabase.modules.mongo.MongoConfig;

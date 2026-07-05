@@ -24,39 +24,39 @@ future.thenApply(opt -> opt.map(PlayerData::getScore).orElse(0))
 PlayerData alice = repo.find(aliceId).join().orElseThrow();
 ```
 
-There are **no blocking variants** — no `findSync(...)`. The async API is the only API; `.join()` is how
-you opt into blocking, and you do it consciously.
+There are **no blocking variants** — no `findSync(...)`. The async API is the only API; `.join()` is
+how you consciously opt into blocking.
 
 ---
 
 ## The shared executor: `StorageExecutors`
 
-All async work dispatches to one process-wide executor, `StorageExecutors.get()`. It picks its
+All async work dispatches to one process-wide executor, `StorageExecutors.get()`, which picks its
 implementation once, at class load:
 
 - **Java 21+** → a **virtual-thread-per-task executor**
-  (`Executors.newVirtualThreadPerTaskExecutor()`, invoked via reflection so the published bytecode stays
-  Java 8 compatible). Each task gets its own virtual thread; blocking on I/O is essentially free, and you
-  can have enormous concurrency without tuning a pool.
+  (`Executors.newVirtualThreadPerTaskExecutor()`, invoked via reflection so the published bytecode
+  stays Java 8 compatible). Each task gets its own virtual thread; blocking on I/O is essentially
+  free, and you can have enormous concurrency without tuning a pool.
 
 - **Java 8–20** → a **bounded daemon thread pool** sized `max(2, availableProcessors())`. Threads are
   daemons (named `storage-async-N`) and time out after 3 seconds idle, so an idle application holds no
   threads. The queue is unbounded; excess tasks wait in it rather than spawning more threads.
 
-> 📌 **Note** — the threads are **daemon** threads. They will not keep the JVM alive on their own. Always
-> `close()` your storage on shutdown to release the connection pool / file handles; the executor itself
-> needs no shutdown.
+> 📌 **Note** — the threads are **daemons**; they won't keep the JVM alive on their own. Always
+> `close()` your storage on shutdown to release the connection pool / file handles; the executor
+> itself needs no shutdown.
 
-> 💡 **Tip** — you don't configure this and you don't create it. It's shared across every `Storage` in the
+> 💡 **Tip** — you neither configure nor create this — it's shared across every `Storage` in the
 > process. On Java 21+ there's nothing to tune; on older JVMs the pool self-sizes to your core count.
 
 ---
 
 ## `.join()` — convenient, but it blocks a thread
 
-`.join()` waits for the future and returns its value (or throws). It's the right tool for a CLI, a test,
-or an orderly shutdown. But it parks the **calling** thread until the result is ready, and that has a
-sharp edge on the pre-Java-21 fallback pool.
+`.join()` waits for the future and returns its value (or throws). It's the right tool for a CLI, a
+test, or an orderly shutdown. But it parks the **calling** thread until the result is ready — a sharp
+edge on the pre-Java-21 fallback pool.
 
 > ⚠️ **Gotcha — nested-blocking pool starvation (fallback pool only).** Blocking on a storage future from
 > *inside* a task already running on the executor (for example, calling `repo.find(...).join()` within
@@ -94,8 +94,8 @@ The safe rules:
 ## Why no blocking variants
 
 A blocking twin for every method (`find`/`findSync`, `save`/`saveSync`, …) would double the surface,
-invite the wrong default, and hide the cost of I/O behind an innocuous-looking call. By making
-`CompletableFuture` the *only* return type, the library keeps one mental model:
+invite the wrong default, and hide the cost of I/O behind an innocuous-looking call. Making
+`CompletableFuture` the *only* return type keeps one mental model:
 
 - I/O is async; you compose it.
 - When you genuinely need a value *now*, `.join()` is the explicit, visible opt-in to blocking.
@@ -143,17 +143,16 @@ The manager's write-back path (`flushDirty()` on dirty-trackable entities) is de
 lock** of its own — it composes with the cell's existing stamp-ordered publication.
 
 - **Clear-before-save, batched.** `flushDirty()` collects the dirty cells, calls `markClean()` on each
-  **before** persisting them, then persists the batch in one go. Clearing first is what makes a
-  concurrent re-dirty safe to ignore: if another thread mutates a value (and calls its own `markDirty()`)
-  while the save is in flight, that value simply re-sets its own flag and is picked up by the **next**
-  flush. The result is **at-least-once, never lossy** — a redundant re-save is possible, a dropped change
-  is not. (This is the same guarantee surfaced as a pitfall in
-  [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].)
+  **before** persisting, then persists the batch in one go. Clearing first is what makes a concurrent
+  re-dirty safe to ignore: if another thread mutates a value (and calls its own `markDirty()`) while
+  the save is in flight, that value re-sets its own flag and is picked up by the **next** flush. The
+  result is **at-least-once, never lossy** — a redundant re-save is possible, a dropped change is not.
+  (Same guarantee surfaced as a pitfall in [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].)
 
-- **`seedIfAbsent(key, value)` keeps the first instance.** Installing a live value only-if-absent happens
-  under the store lock, so concurrent seeds for the same key **converge on one instance** (keep-first) —
-  later seeds see the existing cell and return it rather than replacing it. This preserves the identity
-  map under races without the caller holding a lock.
+- **`seedIfAbsent(key, value)` keeps the first instance.** Installing a live value only-if-absent
+  happens under the store lock, so concurrent seeds for the same key **converge on one instance**
+  (keep-first) — later seeds see the existing cell and return it rather than replacing it. This
+  preserves the identity map under races without the caller holding a lock.
 
 ---
 

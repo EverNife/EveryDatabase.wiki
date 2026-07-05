@@ -2,8 +2,8 @@
 
 ## The smallest thing that works
 
-Add the repository and the **recommended** flavor (`everydatabase-core`), and you're done — every
-backend works out of the box.
+Add the repository and the **recommended** flavor (`everydatabase-core`) — every backend works out of
+the box.
 
 **Gradle**
 
@@ -50,10 +50,9 @@ descriptor.
 
 ### `everydatabase-core` — recommended
 
-The library with every backend dependency declared as a **normal POM dependency**. It works
-unmodified, and you keep full control through standard dependency management: upgrade, downgrade, or
-exclude any library by declaring your own. This is the only flavor where version overrides are
-possible — see the recipes on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
+Every backend dependency is declared as a **normal POM dependency**. It works unmodified, and you
+keep full control through standard dependency management — upgrade, downgrade, or exclude any library
+by declaring your own. See the override recipes on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ```groovy
 implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
@@ -80,8 +79,8 @@ EveryDatabaseDependencies.loadAll(manager);   // then use Storages normally
 
 ## Adding the manager add-on (optional)
 
-Typed references between entities and per-type caching live in a separate, optional artifact. Add **both** explicitly (the manager *on top of* a
-core flavor):
+Typed references between entities and per-type caching live in a separate, optional artifact. Add
+**both** explicitly (the manager sits *on top of* a core flavor):
 
 ```groovy
 implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6'
@@ -110,8 +109,8 @@ It's an extra feature layer — see [[Caching & References|Caching-and-Reference
 A further opt-in module, `everydatabase-manager-jedis`, adds a **Redis/Valkey pub-sub transport** for
 cross-instance cache invalidation — useful when your backend has no native push feed
 (MySQL/MariaDB, H2, the file backends) but you still want push-based cache sync. It pulls in the
-Jedis client (kept out of every other module's graph) and layers on top of the manager, so add it
-alongside `everydatabase-manager` and a core flavor:
+Jedis client (kept out of every other module's graph) and layers on the manager, so add it alongside
+`everydatabase-manager` and a core flavor:
 
 ```groovy
 implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.6'
@@ -126,9 +125,9 @@ See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] for how it plugs into 
 ## Java requirements
 
 Everything runs on **Java 8+**. The published artifacts are Java 8 bytecode, and the default
-dependency versions are deliberately pinned to the last Java-8-compatible lines. If you run on Java
-11+ and want newer majors (HikariCP 5.x, H2 2.x), override them with the **core** flavor — the
-specific version numbers and the override recipes live on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
+dependency versions are pinned to the last Java-8-compatible lines. On Java 11+ you can override to
+newer majors (HikariCP 5.x, H2 2.x) with the **core** flavor — version numbers and recipes live on
+[[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ---
 

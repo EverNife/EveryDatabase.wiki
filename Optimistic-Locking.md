@@ -1,9 +1,9 @@
 # Optimistic Locking
 
 **What this page covers:** opting an entity into optimistic locking so concurrent writers can't
-silently overwrite each other — how to declare a version field (`@OptimisticLock`, `.versioned()`,
-or `.version(...)`), the validation rules enforced at `build()`, what `OptimisticLockException`
-means, and exactly which backends enforce the check versus degrade silently.
+silently overwrite each other — declaring a version field (`@OptimisticLock`, `.versioned()`, or
+`.version(...)`), the validation rules enforced at `build()`, what `OptimisticLockException` means,
+and which backends enforce the check versus degrade silently.
 
 ---
 
@@ -45,7 +45,7 @@ try {
 }
 ```
 
-The version starts at `0` on the first insert and is incremented by the backend on every successful
+The version starts at `0` on the first insert and the backend increments it on every successful
 update. If the in-memory version no longer matches what's stored, the save fails with
 `OptimisticLockException` instead of clobbering the newer record.
 
@@ -60,14 +60,14 @@ interface route below).
 
 ## Why optimistic, not pessimistic
 
-There are no locks held on the backend and no rows are blocked. Each writer reads, works on its own
-copy, and the *save* is the only synchronization point: it succeeds only if the stored version still
-equals the one the writer started from. This is exactly what makes **safe co-editing of the same
-entity across applications and backends** possible — two servers can both hold an `Account`, and the
-second one to save loses cleanly with an exception instead of overwriting the first.
+No locks are held on the backend and no rows are blocked. Each writer reads, works on its own copy,
+and the *save* is the only synchronization point: it succeeds only if the stored version still equals
+the one the writer started from. This enables **safe co-editing of the same entity across
+applications and backends** — two servers can both hold an `Account`, and the second to save loses
+cleanly with an exception instead of overwriting the first.
 
-It is **opt-in per descriptor.** A descriptor without versioning keeps plain upsert semantics
-unchanged — last write wins, no exceptions.
+It is **opt-in per descriptor.** A descriptor without versioning keeps plain upsert semantics —
+last write wins, no exceptions.
 
 ---
 
@@ -93,7 +93,7 @@ public class Account {
 
 ### 2. `.versioned()` — when the entity implements `Versioned`
 
-For when you'd rather express the contract as an interface (or can't add the annotation):
+When you'd rather express the contract as an interface (or can't add the annotation):
 
 ```java
 public class Account implements Versioned {
@@ -126,9 +126,9 @@ For any pair of accessors, including ones that don't match the `Versioned` inter
 
 Signature: `Builder<K,V> version(Function<V, Long> getter, BiConsumer<V, Long> setter)`.
 
-> 📌 **Note** — a `null` `Long` from the getter reads as **version 0**, exactly like the
-> `@OptimisticLock` path: a never-persisted entity whose version field is still `null` inserts at
-> version 0. You don't need to pre-initialize the field.
+> 📌 **Note** — a `null` `Long` from the getter reads as **version 0**, like the `@OptimisticLock`
+> path: a never-persisted entity whose version field is still `null` inserts at version 0. No need to
+> pre-initialize the field.
 
 ---
 
@@ -153,8 +153,8 @@ fail fast — at descriptor construction, never deep in a save.
 
 ## What happens on a conflict
 
-`OptimisticLockException` is an **unchecked** `RuntimeException`. It carries everything you need to
-decide how to recover:
+`OptimisticLockException` is an **unchecked** `RuntimeException` carrying everything you need to
+recover:
 
 ```java
 public class OptimisticLockException extends RuntimeException {
@@ -191,9 +191,9 @@ CompletableFuture<Void> saveWithRetry(Repository<UUID, Account> repo, UUID id, l
 
 ## Backend enforcement matrix
 
-Not every backend enforces the version check. Where it isn't enforced, a versioned descriptor stays
-**valid** and simply degrades to plain upsert — no error at storage-creation time, no
-`OptimisticLockException` ever thrown.
+Not every backend enforces the version check. Where it isn't, a versioned descriptor stays **valid**
+and degrades to plain upsert — no error at storage-creation time, no `OptimisticLockException` ever
+thrown.
 
 | Backend | Enforces the version check? | Behavior with a versioned descriptor |
 |---|:---:|---|
@@ -208,12 +208,12 @@ Not every backend enforces the version check. Where it isn't enforced, a version
 > ⚠️ **Gotcha** — **H2 deliberately opts out.** A versioned descriptor on H2 never throws
 > `OptimisticLockException`; it behaves like a normal upsert. This is intentional (H2 is the
 > embedded/dev engine) and documented by a test in `H2StorageTest`. If you develop on H2 and deploy
-> on MariaDB/PostgreSQL/Mongo, the *enforcement* appears only in production — test conflict handling
-> against a server-grade backend. Use one when concurrent writers actually matter.
+> on MariaDB/PostgreSQL/Mongo, *enforcement* appears only in production — test conflict handling
+> against a server-grade backend.
 
-> 📌 **Note** — versioning works across backends: the version semantics are identical whether you
-> annotated, used `.versioned()`, or wired `.version(...)`. Swapping a descriptor from MariaDB to
-> Postgres or Mongo needs no code change; only the *enforcement* differs per the table above.
+> 📌 **Note** — version semantics are identical whether you annotated, used `.versioned()`, or wired
+> `.version(...)`. Swapping a descriptor from MariaDB to Postgres or Mongo needs no code change; only
+> the *enforcement* differs per the table above.
 
 ---
 

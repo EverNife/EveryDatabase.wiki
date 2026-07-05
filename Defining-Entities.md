@@ -1,8 +1,8 @@
 # Defining Entities
 
-**The EntityDescriptor is:** a single piece of metadata that tells a backend
-how to model your entity: its collection name, how to extract the key, how to (de)serialize it, and
-(later) its indexes and version field. Get this right once and every backend understands your entity.
+**The EntityDescriptor** is one piece of metadata telling a backend how to model your entity: its
+collection name, how to extract the key, how to (de)serialize it, and optionally its indexes and
+version field. Build it once and every backend understands your entity.
 
 > 📌 **Note** — an `EntityDescriptor` is **immutable** and **backend-agnostic**. You build one per
 > entity type and hand the *same* descriptor to any storage. Repositories are cached per collection
@@ -42,24 +42,24 @@ Four required pieces: the **types** (in `builder`), the **collection**, the **ke
 | `.version(getter, setter)` / `.versioned()` | optional | optimistic locking (see [[Optimistic Locking]]) |
 | `.build()` | ✅ | validates, scans annotations, returns the immutable descriptor |
 
-`build()` does more than assemble fields: it scans the entity class for `@Indexed` and
-`@OptimisticLock` annotations and merges them in. Those two are covered on [[Indexing & Queries|Indexing-and-Queries]] and
-[[Optimistic Locking]]; this page focuses on the four essentials.
+`build()` also scans the entity class for `@Indexed` and `@OptimisticLock` annotations and merges
+them in — covered on [[Indexing & Queries|Indexing-and-Queries]] and [[Optimistic Locking]]. This page focuses on the four
+essentials.
 
 ---
 
 ## The collection name
 
-The collection is the logical name of the table (SQL), collection (Mongo), or directory (local
-files). It is validated at `build()` against:
+The logical name of the table (SQL), collection (Mongo), or directory (local files), validated at
+`build()` against:
 
 ```
 ^[a-zA-Z][a-zA-Z0-9_]*$
 ```
 
 Start with a letter; the rest may be letters, digits, or underscores. **No** spaces, hyphens, dots,
-backticks, or quotes. This is the safe intersection of identifier rules across every supported
-backend, so a valid name never needs quoting or escaping anywhere.
+backticks, or quotes — the safe intersection across every backend, so a valid name never needs
+quoting or escaping.
 
 ```java
 .collection("players")        // ✅
@@ -76,13 +76,13 @@ A bad name throws `IllegalStateException` from `build()` with a message telling 
 
 ## What makes a valid key
 
-The key identifies an entity. It is persisted **two ways**, and a key type must satisfy both:
+A key is persisted **two ways**, and its type must satisfy both:
 
 - by its **`toString()`** — the SQL primary key, the Mongo unique index, the LocalFile filename;
 - by **`equals` / `hashCode`** — the in-memory backend and the manager cache.
 
 So a key type needs a **stable, unique `toString()` of at most 255 characters** *and* value-based
-`equals`/`hashCode`. These all qualify out of the box:
+`equals`/`hashCode`. These qualify out of the box:
 
 - `UUID`, `String`, `Long`, `Integer`, `Boolean`
 - any `record` (value-based by definition)
@@ -107,7 +107,7 @@ So a key type needs a **stable, unique `toString()` of at most 255 characters** 
 ## Making the entity serializable
 
 The codec turns your entity into bytes and back. With the default `JacksonJsonCodec`, your entity
-must be **Jackson-serializable** (Jackson 2.x, `com.fasterxml.jackson.*`). In practice that means:
+must be **Jackson-serializable** (Jackson 2.x, `com.fasterxml.jackson.*`):
 
 - a **no-arg constructor** (or an appropriate `@JsonCreator`), and
 - **accessors** Jackson can use (getters/setters), or Jackson annotations describing the mapping.
@@ -129,8 +129,8 @@ public class PlayerEntity {
 }
 ```
 
-Lombok works well here — `@Data @NoArgsConstructor @AllArgsConstructor` gives you exactly the shape
-above. (The test entities and the manager examples are written this way.)
+Lombok works well — `@Data @NoArgsConstructor @AllArgsConstructor` gives exactly the shape above.
+(The test entities and manager examples are written this way.)
 
 ### Choosing a codec
 
@@ -152,10 +152,10 @@ above. (The test entities and the manager examples are written this way.)
 
 ## Reuse the descriptor everywhere
 
-Because a descriptor is immutable and engine-neutral, the *same* `PLAYER_DESCRIPTOR` constant drives every
-backend — that's what makes the one-line backend swap in [[Quick Start]] possible, and what lets
-[[Moving Data Between Backends]] copy a collection from one engine to another by handing the transfer
-the same descriptor.
+Because a descriptor is immutable and engine-neutral, the *same* `PLAYER_DESCRIPTOR` constant drives
+every backend — that's what makes the one-line backend swap in [[Quick Start]] possible, and lets
+[[Moving Data Between Backends]] copy a collection between engines by handing the transfer the same
+descriptor.
 
 ```java
 Repository<UUID, PlayerData> onSql   = sqlStorage.repository(PLAYER_DESCRIPTOR);

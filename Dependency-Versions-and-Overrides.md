@@ -25,10 +25,10 @@ rather than restating them.
 | `org.postgresql:postgresql` | `42.7.12` | runtimeOnly | 8 |
 | `org.slf4j:slf4j-api` | `1.7.36` | compileOnly *(optional)* | 8 |
 
-The EveryDatabase classes themselves are compiled with `--release 8`, so the whole stack runs on a
-**Java 8 JVM** out of the box. `slf4j-api` is `compileOnly` by design — the library probes for SLF4J
-reflectively at runtime and no-ops when it's absent, so it never drags a logging framework into your
-build. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
+EveryDatabase's own classes are compiled with `--release 8`, so the whole stack runs on a **Java 8
+JVM** out of the box. `slf4j-api` is `compileOnly` by design — the library probes for SLF4J
+reflectively at runtime and no-ops when absent, so it never drags a logging framework into your build.
+See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 > 📌 **Note** — these version numbers have a **single source of truth**: the build's version catalog
 > (`gradle/libs.versions.toml`). The README's install table is **stamped** from that catalog and
@@ -45,20 +45,19 @@ build. See [[Logging & Diagnostics|Logging-and-Diagnostics]].
 
 ## Why these versions (the Java-8 floor)
 
-Two of the defaults are deliberately pinned to the **last Java-8-compatible line** of their library —
-the majors after them are Java 11 bytecode:
+Two defaults are pinned to the **last Java-8-compatible line** of their library — the next major is
+Java 11 bytecode:
 
 - **HikariCP `4.0.3`** — `5.x` is compiled for Java 11.
 - **H2 `1.4.200`** — `2.x` is compiled for Java 11.
 
-Pinning them is what lets *every* backend run on a Java 8 runtime. On Java 11+ you can move to the newer
-majors (recipes below). Everything else (Jackson 2.22.0, the Mongo driver, both JDBC drivers) is already
-Java-8-clean at the listed version.
+This is what lets *every* backend run on a Java 8 runtime. On Java 11+ you can move to the newer majors
+(recipes below). Everything else is already Java-8-clean at the listed version.
 
 > ⚠️ **Gotcha — H2 1.x ↔ 2.x are not interchangeable on disk.** The two majors use **incompatible
-> database file formats** and slightly different SQL dialects. Never swap the H2 major version over an
-> existing embedded-file database — export and re-import instead. In-memory H2 (`jdbc:h2:mem:`) has no
-> such concern. See [[H2]].
+> database file formats** and slightly different SQL dialects. Never swap the H2 major over an existing
+> embedded-file database — export and re-import instead. In-memory H2 (`jdbc:h2:mem:`) has no such
+> concern. See [[H2]].
 
 ---
 

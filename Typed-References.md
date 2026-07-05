@@ -1,10 +1,10 @@
 # Typed References (`Ref`)
 
-**What this page covers:** the `Ref<K, V>` type in depth — how it serializes as *just its key*,
-how the target type `V` is recovered on read, the three read styles (`peek`/`resolve`/`join`),
-how a resolved `Ref` memoizes its live cache cell, and the **binding** rule that decides which
-registry (and therefore which manager and backend) a reference resolves against. This is the
-deep dive behind the [[Caching & References|Caching-and-References]] overview — read that first for the big picture.
+**What this page covers:** the `Ref<K, V>` type in depth — how it serializes as *just its key*, how
+the target type `V` is recovered on read, the three read styles (`peek`/`resolve`/`join`), how a
+resolved `Ref` memoizes its live cache cell, and the **binding** rule that decides which registry (and
+therefore which manager and backend) a reference resolves against. The deep dive behind the
+[[Caching & References|Caching-and-References]] overview — read that first.
 
 > 📌 **Note** — `Ref` lives in the optional `everydatabase-manager` add-on. A `Ref` is *the
 > pointer*; the cache and the backend live in a `CachingManager` (see [[Caching Managers]]). The
@@ -97,10 +97,10 @@ player.getGuild().resolve().thenAccept(opt -> ...);         // load on miss, the
 Guild g = player.getGuild().join();                         // blocks only on a cold miss
 ```
 
-`peek()` is the hot-loop path: it never does I/O and returns empty when the value isn't currently
-cached and fresh. `resolve()` serves a fresh cache hit, otherwise loads from the backend and caches
-the result. `join()` is `resolve().join().orElse(null)` — fast on a hit, but it can block on a cold
-miss, so prefer `resolve()` for cold data on a latency-sensitive thread.
+`peek()` is the hot-loop path: never does I/O, returns empty when the value isn't currently cached and
+fresh. `resolve()` serves a fresh hit, otherwise loads from the backend and caches. `join()` is
+`resolve().join().orElse(null)` — fast on a hit, but can block on a cold miss, so prefer `resolve()`
+for cold data on a latency-sensitive thread.
 
 > 📌 **Note** — these three are all the read API a `Ref` exposes. The resolution itself is delegated
 > to the type's `CachingManager` (its cache, its backend, its policy) — a `Ref` adds no I/O of its
@@ -134,11 +134,10 @@ ref.resolve().join();              // first call: registry → manager → cache
 ref.peek();                        // afterwards: reads the memoized cell directly (lock-free)
 ```
 
-Because the manager updates that cell **in place** (writes/reloads swap the value inside the same
-cell), a memoized `Ref` always observes the latest value — a `saveAndCache` elsewhere is visible
-through this handle on its next read. When the cell is evicted, the next access transparently
-re-resolves. So a long-held `Ref` (e.g. on an online player) behaves like a self-refreshing live
-handle. The cell/stamp/tombstone machinery is detailed in [[Caching Managers]].
+Because the manager updates that cell **in place**, a memoized `Ref` always observes the latest value
+— a `saveAndCache` elsewhere is visible through this handle on its next read. When the cell is evicted,
+the next access transparently re-resolves. So a long-held `Ref` (e.g. on an online player) behaves like
+a self-refreshing live handle. The cell/stamp/tombstone machinery is detailed in [[Caching Managers]].
 
 > 💡 **Tip** — keep the loaded entity (and thus its `Ref` fields) around for as long as the
 > relationship is hot. You pay the registry/map lookup once; every later `peek()` is a couple of
@@ -171,14 +170,14 @@ playerRepo.save(player).join();         // OK
 bare.peek();                            // throws IllegalStateException ("not bound to a RefRegistry")
 ```
 
-A **bare** `Ref.of(key, type, null)` is perfectly fine to build and store — only the key is written, so it
-saves exactly like a bound ref. The catch is purely on *resolution*: an unbound `Ref` has no
-registry to ask. The two failure modes are deliberately different to match [[The Async API]]:
+A **bare** `Ref.of(key, type, null)` is fine to build and store — only the key is written, so it saves
+exactly like a bound ref. The catch is purely on *resolution*: an unbound `Ref` has no registry to ask.
+The two failure modes are deliberately different, to match [[The Async API]]:
 
 - **`peek()`** on an unbound ref (or one whose type has no registered manager) **throws
   `IllegalStateException` synchronously** — `peek` is a sync call, so a wiring bug surfaces sync.
-- **`resolve()`** in the same situation returns a **failed future** (completed exceptionally), never
-  a synchronous throw — consistent with the async error contract everywhere else in the library.
+- **`resolve()`** in the same situation returns a **failed future**, never a synchronous throw —
+  consistent with the async error contract everywhere else in the library.
 
 The exception message tells you which it is: *"not bound to a RefRegistry"* (unbound) vs *"No
 RefResolver registered for …"* (bound, but the type's manager hasn't been created yet).

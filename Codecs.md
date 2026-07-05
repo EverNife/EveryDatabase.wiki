@@ -59,10 +59,10 @@ public interface Codec<V> {
 
 ## `isJsonCodec()` — the compatibility seam
 
-This single predicate decides where a codec is allowed to run. Several backends — **SQL, MongoDB,
-InMemory** — parse or store the payload as **native JSON**, so they *require* a JSON codec. The **file
-backends (LocalFile and GroupedFile)** don't parse the payload as JSON, so they are the ones that also
-accept YAML (the container format follows the codec).
+This one predicate decides where a codec may run. **SQL, MongoDB, InMemory** parse or store the
+payload as **native JSON**, so they *require* a JSON codec. The **file backends (LocalFile and
+GroupedFile)** don't parse the payload as JSON, so they also accept YAML (the container format
+follows the codec).
 
 | Backend | Accepts | Why |
 |---|---|---|
@@ -98,8 +98,8 @@ file.repository(/* ...descriptor with the YAML codec... */);
 ## `JacksonJsonCodec` — compact by default, `pretty` on demand
 
 The default output is **compact** (no indentation) — databases persist or re-parse the payload
-verbatim, so pretty-print whitespace would only inflate storage and I/O. For human-readable
-per-entity files in LocalFile, use the `pretty(...)` factory:
+verbatim, so pretty-print whitespace would only inflate storage and I/O. For human-readable files in
+LocalFile, use the `pretty(...)` factory:
 
 ```java
 Codec<PlayerData> compact = new JacksonJsonCodec<>(PlayerData.class);   // {"uuid":"…","name":"Alice","score":100}
@@ -110,9 +110,8 @@ Both report `contentType()` `application/json`, so both are accepted by every ba
 variant is meant for LocalFile, where a human opens the files.
 
 The default mapper is **batteries-included** (see [the profiles below](#the-default-mapper--jacksonconfig-profiles)),
-so `java.time`, `Optional`, etc. already round-trip with no setup. Pass your own `ObjectMapper` only
-for *truly* custom needs — or apply an EveryDatabase profile to your own mapper so it keeps the
-storage defaults:
+so `java.time`, `Optional`, etc. round-trip with no setup. Pass your own `ObjectMapper` only for
+*truly* custom needs — or apply an EveryDatabase profile to it so it keeps the storage defaults:
 
 ```java
 ObjectMapper mapper = JacksonConfig.storageSafe(new JsonMapper());
@@ -150,10 +149,10 @@ Three profiles are available via `JacksonConfig`; apply any of them to a JSON **
 | Typical use | the shared read contract | **everything** | hot / large collections |
 
 All three share one **frozen read contract** (the modules + tolerate-unknown + the sorted-key map
-ordering for `Comparable` keys). `storageSafe` and `compact` differ *only* in that `compact` omits null/absent properties
-(`JsonInclude.Include.NON_ABSENT`) — same dates, same ordering. That makes them **fully
-interchange-compatible**: any profile reads what any other wrote, so you can switch a collection
-between `storageSafe` and `compact` without migrating data.
+ordering for `Comparable` keys). `storageSafe` and `compact` differ *only* in that `compact` omits
+null/absent properties (`JsonInclude.Include.NON_ABSENT`) — same dates, same ordering. So they're
+**fully interchange-compatible**: any profile reads what any other wrote, and you can switch a
+collection between `storageSafe` and `compact` without migrating data.
 
 ```java
 // All three accept any ObjectMapper subtype and return it, configured:
@@ -175,10 +174,9 @@ ObjectMapper yamlSafe= JacksonConfig.storageSafe(new YAMLMapper());   // same ru
 Codec<PlayerData> yaml = new JacksonYamlCodec<>(PlayerData.class);  // contentType() = "application/yaml"
 ```
 
-It reports `application/yaml`, so `isJsonCodec()` is `false` and `fileExtension()` is `"yml"`.
-That's exactly what lets LocalFile write `players/<key>.yml` (and GroupedFile emit YAML aggregate
-files), and exactly what stops you attaching it to a JSON-requiring backend. Use it when you want
-config-style, hand-editable files on disk.
+It reports `application/yaml`, so `isJsonCodec()` is `false` and `fileExtension()` is `"yml"`. That
+lets LocalFile write `players/<key>.yml` (and GroupedFile emit YAML aggregate files), and stops you
+attaching it to a JSON-requiring backend. Use it for config-style, hand-editable files on disk.
 
 ---
 
@@ -222,8 +220,8 @@ If your entities hold `Ref` fields (the optional [[Caching & References|Caching-
 attach a plain `JacksonJsonCodec` — a `Ref` needs Jackson taught to write it as just its key and
 recover the target type on read. That ref-aware codec is **`RefCodecs.json(...)`**, vended by a
 `RefRegistry` (`registry.codec(Type.class)`). It lives in the `everydatabase-manager` module —
-**not** in core — precisely because `:core` must not depend on `:manager`. A leaf entity with no
-`Ref` fields can keep using `JacksonJsonCodec`.
+**not** core — because `:core` must not depend on `:manager`. A leaf entity with no `Ref` fields can
+keep using `JacksonJsonCodec`.
 
 ```java
 // Manager module only — for entities that contain Ref fields.

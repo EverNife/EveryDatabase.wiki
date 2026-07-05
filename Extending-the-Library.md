@@ -1,9 +1,9 @@
 # Extending the Library
 
-**What this page covers:** the extension points that are actually meant to be extended — writing a custom
-**`Codec<V>`** (and the one method you must override when your content-type lacks `"json"`), reusing the
+**What this page covers:** the extension points actually meant to be extended — writing a custom
+**`Codec<V>`** (and the one method to override when your content-type lacks `"json"`), reusing the
 **manager seam** (`RefRegistry.codec`) instead of re-wiring Jackson by hand, and an honest map of where the
-library stops being pluggable. Everything here is a real, supported seam; this page deliberately does **not**
+library stops being pluggable. Every seam here is real and supported; this page deliberately does **not**
 overpromise a backend-plugin SPI that doesn't exist.
 
 > 📌 **Note** — most "extension" you'll ever need is *composition*, not subclassing: a custom `ObjectMapper`
@@ -30,7 +30,7 @@ public interface Codec<V> {
 }
 ```
 
-Here's a complete codec that stores entities as compact JSON via a custom-configured mapper — the common
+A complete codec that stores entities as compact JSON via a custom-configured mapper — the common
 real-world case (custom date format, a registered module, a naming strategy):
 
 ```java
@@ -91,14 +91,14 @@ default boolean isJsonCodec() { return contentType().contains("json"); }
 
 That default is correct for `"application/json"`. But if your format **is** JSON while your content-type
 *doesn't* spell it (a vendor type, say `"application/vnd.myapp.v2"`), the default returns `false` and those
-backends will **reject** your codec with an `IllegalArgumentException` at `repository(...)` time.
+backends **reject** your codec with an `IllegalArgumentException` at `repository(...)` time.
 
 > ⚠️ **Gotcha** — **override `isJsonCodec()` to return `true` whenever your codec emits JSON but its
 > content-type string lacks the literal `"json"`.** Otherwise SQL/Mongo/InMemory refuse it even though the
-> bytes are perfectly valid JSON. Conversely, never return `true` for a non-JSON format — those backends
-> will try to parse it as JSON and fail at runtime. (The **file backends** — LocalFile and GroupedFile —
-> are the only ones that accept a non-JSON codec; they treat the payload as opaque bytes, which is why
-> `JacksonYamlCodec` is file-backend-only.)
+> bytes are valid JSON. Conversely, never return `true` for a non-JSON format — those backends will try to
+> parse it as JSON and fail at runtime. (The **file backends** — LocalFile and GroupedFile — are the only
+> ones that accept a non-JSON codec; they treat the payload as opaque bytes, which is why `JacksonYamlCodec`
+> is file-backend-only.)
 
 ```java
 @Override public String  contentType() { return "application/vnd.myapp.v2"; }
@@ -126,9 +126,9 @@ public final class SmileCodec<V> implements Codec<V> {
 
 ## The manager seam: `RefRegistry.codec(...)` instead of hand-wiring Jackson
 
-If your entities carry `Ref` fields (the [[Caching & References|Caching-and-References]] add-on), they need a codec that knows how
-to write a `Ref` as its key and recover the target type on read. `:core` can't depend on `:manager`, so the
-ref-awareness can't be baked into core's codecs — the manager module provides the thin seam.
+If your entities carry `Ref` fields (the [[Caching & References|Caching-and-References]] add-on), they need a codec that writes a
+`Ref` as its key and recovers the target type on read. `:core` can't depend on `:manager`, so ref-awareness
+can't be baked into core's codecs — the manager module provides the thin seam.
 
 The idiomatic path is **`RefRegistry.codec(Type.class)`**, which returns a `JacksonJsonCodec` whose mapper
 already has the ref module bound to that registry:
@@ -163,17 +163,16 @@ ObjectMapper bound = RefCodecs.newMapper(refRegistry);
 ```
 
 > ⚠️ **Gotcha** — a `Ref` read through a codec is **bound** to that codec's registry. A bare
-> `Ref.of(key, type, null)` (the explicit way to make an *unbound* ref, with a `null` registry) is fine to
-> store (it serializes as just the key) but
-> `resolve()`/`peek()` fail fast. If you build a custom mapper and forget the `RefModule`, your refs round-trip
-> as unbound and won't resolve. See [[Caching & References|Caching-and-References]].
+> `Ref.of(key, type, null)` (the explicit *unbound* form, with a `null` registry) is fine to store (it
+> serializes as just the key) but `resolve()`/`peek()` fail fast. Build a custom mapper and forget the
+> `RefModule`, and your refs round-trip as unbound and won't resolve. See [[Caching & References|Caching-and-References]].
 
 ---
 
 ## Domain-named caching managers
 
-A `CachingManager<K,V>` is meant to be subclassed for a readable domain name and a baked-in cache policy — pass
-the registry up to `super(...)`:
+A `CachingManager<K,V>` is meant to be subclassed for a readable domain name and a baked-in cache policy —
+pass the registry up to `super(...)`:
 
 ```java
 public final class GuildManager extends CachingManager<UUID, Guild> {
@@ -189,11 +188,11 @@ public final class GuildManager extends CachingManager<UUID, Guild> {
 ### Subclassing the cache internals
 
 For most needs you **configure** through `CacheOptions` and `CachePolicy` and never touch the internals.
-But the cache layer is now deliberately **open for extension**: the `manager.cache` classes
-(`CacheEntry`, `CacheOptions`, `CachePolicy`, `LruCacheStore`) are **non-final with `protected`
-members**, and `CachingManager` itself is non-final and exposes its key fields (`store`, `repository`,
-`options`, `stampGen`, …) as `protected`. So a deployment can subclass — for example, to add cache
-metrics, or to swap `LruCacheStore`'s backing map for a lock-striped one (e.g. Caffeine):
+But the cache layer is deliberately **open for extension**: the `manager.cache` classes (`CacheEntry`,
+`CacheOptions`, `CachePolicy`, `LruCacheStore`) are **non-final with `protected` members**, and
+`CachingManager` itself is non-final and exposes its key fields (`store`, `repository`, `options`,
+`stampGen`, …) as `protected`. So a deployment can subclass — to add cache metrics, or to swap
+`LruCacheStore`'s backing map for a lock-striped one (e.g. Caffeine):
 
 ```java
 public class MeteredLruCacheStore<K, V> extends LruCacheStore<K, V> {
@@ -218,7 +217,8 @@ public class MeteredLruCacheStore<K, V> extends LruCacheStore<K, V> {
 
 ## Logging sinks
 
-Routing log events somewhere custom is a first-class seam — install a sink once and the whole library uses it:
+Routing log events somewhere custom is a first-class seam — install a sink once and the whole library uses
+it:
 
 ```java
 StorageLogSinks.installDefault(event -> myLogger.info(event.format()));
@@ -231,7 +231,7 @@ no-op. A throwing sink never breaks a storage operation. Full surface on [[Loggi
 
 ## What is *not* a public extension point (yet)
 
-Be honest about the boundary so you don't build against something that isn't there:
+Know the boundary so you don't build against something that isn't there:
 
 | Want to… | Supported? | Do this instead |
 |---|:---:|---|
@@ -246,11 +246,11 @@ Be honest about the boundary so you don't build against something that isn't the
 | Add native **OR** to `Query` | ❌ | union two queries client-side — see [Indexing & Queries](Indexing-and-Queries) |
 | Write a brand-new **backend module** | ⚠️ | not a stable published SPI. The `modules/*` packages (`sql`, `mongo`, `localfile`, `groupedfile`, `memory`) are internal; subclassing `SqlStorage` for a new dialect works but is unversioned territory — open an issue first. |
 
-> 🧭 **Decision** — need a new **SQL dialect**? The existing pattern is a thin subclass of `SqlStorage`
-> overriding identifier quoting (`q()`), column types, and upsert SQL (that's how `PostgreSqlStorage` and
-> `H2SqlStorage` are built). It's doable, but those classes are internal and may change between versions —
-> treat it as a contribution to the project rather than a public API you build a product on. For a genuinely
-> new engine (not SQL), prefer `StorageTransfer` to bridge data and raise the request upstream.
+> 🧭 **Decision** — need a new **SQL dialect**? The pattern is a thin subclass of `SqlStorage` overriding
+> identifier quoting (`q()`), column types, and upsert SQL (that's how `PostgreSqlStorage` and
+> `H2SqlStorage` are built). Doable, but those classes are internal and may change between versions — treat
+> it as a contribution to the project, not a public API you build a product on. For a genuinely new engine
+> (not SQL), prefer `StorageTransfer` to bridge data and raise the request upstream.
 
 ---
 
