@@ -80,7 +80,8 @@ bypassed.** For a dirty cell:
 
 - an elapsed **`ttl(...)`** window does **not** reload it;
 - **`invalidate(key)`** does **not** drop it;
-- even a per-read or `@RefPolicy(noCache = true)` **`noCache`** override does **not** reload over it.
+- even a per-read or `@RefPolicy(noCache = true)` **`noCache`** override does **not** reload over it;
+- a full **`maxSize`** (LRU) does **not** evict it — a dirty cell is pinned against capacity eviction too, so the bound goes temporarily *soft* rather than silently dropping an unsaved edit to make room. It trims back to `maxSize` on the next insertion once a flush has cleared the flags.
 
 **Local, unflushed changes win over the freshness policy** — a reload can never throw away an edit you
 haven't persisted yet. Once the cell is flushed and `markClean()`'d, the policy applies normally again.

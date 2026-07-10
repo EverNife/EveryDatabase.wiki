@@ -18,7 +18,7 @@ EveryDatabase/
 └── wiki/                                        this developer wiki
 ```
 
-All four modules publish under group `br.com.finalcraft.everydatabase`, version **1.0.6**. The Gradle
+All four modules publish under group `br.com.finalcraft.everydatabase`, version **1.0.8**. The Gradle
 paths are `:core`, `:libby`, `:manager`, `:manager-jedis` (declared in `settings.gradle`).
 
 > 🧭 **Decision** — `core` and `libby` are **two packagings of the same code** (pick exactly one as a

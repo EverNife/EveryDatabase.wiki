@@ -14,8 +14,8 @@ repositories {
 }
 
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6' // Only this one is necessary
-   // implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6' // Separated module to handle cache and references
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.8' // Only this one is necessary
+   // implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.8' // Separated module to handle cache and references
 }
 ```
 
@@ -32,7 +32,7 @@ dependencies {
 <dependency>
   <groupId>br.com.finalcraft.everydatabase</groupId>
   <artifactId>everydatabase-core</artifactId>
-  <version>1.0.6</version>
+  <version>1.0.8</version>
 </dependency>
 ```
 
@@ -55,7 +55,7 @@ keep full control through standard dependency management — upgrade, downgrade,
 by declaring your own. See the override recipes on [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.8'
 ```
 
 ### `everydatabase-libby` — runtime download
@@ -83,8 +83,8 @@ Typed references between entities and per-type caching live in a separate, optio
 **both** explicitly (the manager sits *on top of* a core flavor):
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.8'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.8'
 ```
 
 Maven:
@@ -93,12 +93,12 @@ Maven:
 <dependency>
   <groupId>br.com.finalcraft.everydatabase</groupId>
   <artifactId>everydatabase-manager</artifactId>
-  <version>1.0.6</version>
+  <version>1.0.8</version>
 </dependency>
 <dependency>
   <groupId>br.com.finalcraft.everydatabase</groupId>
   <artifactId>everydatabase-core</artifactId>
-  <version>1.0.6</version>
+  <version>1.0.8</version>
 </dependency>
 ```
 
@@ -113,9 +113,9 @@ Jedis client (kept out of every other module's graph) and layers on the manager,
 `everydatabase-manager` and a core flavor:
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.6'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.8'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.8'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.8'
 ```
 
 See [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] for how it plugs into `CacheSync`.

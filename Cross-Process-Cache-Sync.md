@@ -215,9 +215,9 @@ An **optional add-on module** — declare it alongside `everydatabase-manager` a
 (it brings the Jedis client; nothing else does). Available from **1.0.5**:
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.6'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.6'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.6'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.8'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.8'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.8'
 ```
 
 ### Wiring it: `.via(transport)`
