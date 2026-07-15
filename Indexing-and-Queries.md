@@ -338,7 +338,7 @@ repo.findBy("mood", "happy");   // future completes exceptionally with IllegalAr
 > 🧭 **Decision — why the file backends reject fields they *could* scan.** It would be technically
 > possible for LocalFile/GroupedFile to brute-force any field. They deliberately don't, so that a query
 > which works on a file backend keeps working unchanged when you swap the backend for SQL or Mongo.
-> Validate-then-scan keeps behavior identical across [[Choosing a Backend|backends]]; you never write a
+> Validate-then-scan keeps behavior identical across [[backends|Choosing-a-Backend]]; you never write a
 > query that silently only works on one of them.
 
 How each backend executes a valid query:

@@ -26,10 +26,12 @@ This wiki is the **developer guide**.
 | Secondary-index & query fields | [Indexing & Queries](Indexing-and-Queries) |
 | Guard against concurrent writers | [[Optimistic Locking]] |
 | Run atomic units of work | [[Transactions]] |
-| Evolve your schema safely | [[Schema Migrations]] |
+| Evolve a collection's structure (DDL) | [[Schema Migrations]] |
+| Upcast entity payloads written by an older build | [Payload Schema Evolution](Payload-Schema-Evolution) |
 | Pick the right engine | [[Choosing a Backend]] |
 | Cache hot data & reference entities across collections/databases | [Caching & References](Caching-and-References) |
 | Keep those caches fresh across many instances | [Cross-Process Cache Sync](Cross-Process-Cache-Sync) |
+| Mutate in memory & flush later, resolving conflicts | [Write-Back & Conflict Resolution](Write-Back-and-Conflict-Resolution) |
 | Move data between backends | [[Moving Data Between Backends]] |
 | See what the library is logging | [Logging & Diagnostics](Logging-and-Diagnostics) |
 

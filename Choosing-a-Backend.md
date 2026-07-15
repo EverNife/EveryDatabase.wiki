@@ -94,7 +94,7 @@ A few rows deserve a footnote:
 
 ## Data at rest
 
-The entity is serialized by its [[Codecs|Codec]] and stored differently per backend — readable and
+The entity is serialized by its [[Codec|Codecs]] and stored differently per backend — readable and
 queryable in standard DB tooling wherever the engine supports it:
 
 | Backend | Storage format | Notes |
