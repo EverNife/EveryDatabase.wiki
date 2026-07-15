@@ -54,8 +54,8 @@ its `Guild` lives or how it's cached — only that its reference was read throug
 
 ```groovy
 // the manager add-on does NOT pull core in transitively — declare both:
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.8'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.8'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.9'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.9'
 ```
 
 Full coordinates and the Maven snippet are on [[Installation]].
