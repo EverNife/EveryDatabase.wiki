@@ -72,11 +72,13 @@ CompletableFuture<HealthStatus> health();     // isConnected() / details()
 | `findMany(Collection<K> keys)` | `CompletableFuture<List<V>>` | **missing keys omitted** |
 | `save(V entity)` | `CompletableFuture<Void>` | upsert (insert or replace) |
 | `saveAll(Collection<V> entities)` | `CompletableFuture<Void>` | batched |
+| `saveAll(Collection<V> entities, WriteMode mode)` | `CompletableFuture<Void>` | `UPSERT` (default) or `UPDATE_ONLY` — never inserts, so a concurrently deleted key is a silent no-op; keeps the lock guard; `null` mode = `UPSERT` |
 | `delete(K key)` | `CompletableFuture<Boolean>` | `true` if it existed |
 | `exists(K key)` | `CompletableFuture<Boolean>` | |
 | `count()` | `CompletableFuture<Long>` | |
 | `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` | cheap key+version read; enforcing backends report `lock_version`, H2/LocalFile/GroupedFile report `0`, InMemory the stored version; absent keys omitted; powers cache-sync polling |
 | `all()` | `CompletableFuture<Stream<V>>` | |
+| `scanAll(Cursor cursor, int limit)` | `CompletableFuture<Slice<ScanRow<V>>>` | key-ordered page, no index needed; start at `Cursor.scan()`, follow `Slice.nextCursor()`. Still decodes each row, but surfaces a failure as `ScanRow.isFailed()`/`error()` instead of dropping it — **check `isFailed()` before `value()`** |
 | `findBy(String fieldPath, Object value)` | `CompletableFuture<List<V>>` | declared index only |
 | `query(Query query)` | `CompletableFuture<List<V>>` | declared indexes only |
 
@@ -92,6 +94,7 @@ EntityDescriptor.builder(Class<K> keyType, Class<V> type)   // keyType is FIRST
         .keyExtractor(Function<V, K> getKey)
         .codec(Codec<V> codec)
         .index(IndexHint hint)                 // repeatable
+        .reserved()                            // FRAMEWORK ONLY: '_'-prefixed name (^_[a-zA-Z][a-zA-Z0-9_]*$)
         .versioned()                           // entity implements Versioned
         .version(Function<V, Long> get, BiConsumer<V, Long> set)   // explicit accessors
         .build();
@@ -272,6 +275,41 @@ Build: `Ref.of(key, type, null)` (unbound — store-only), `Ref.of(key, type, re
 `erroredKeys()` (cells kept); each `KeyOutcome<K>` has `key()` · `status()`
 (`SAVED`/`CONFLICT`/`ERROR`) · `error()`. See [[Caching Managers]].
 
+**Freeze** (suspend one manager's persistence, e.g. a live backend cutover):
+`tryFreezeWrites()` → `Optional<FreezeHandle>` (atomic take — use it *as* the guard, never
+`isFrozen()`-then-freeze: that's TOCTOU) · `freezeWrites()` (same, throws) · `isFrozen()`.
+`FreezeHandle` is `AutoCloseable`, close is idempotent. While frozen: a save of a **dirty-trackable**
+type updates the cell + marks dirty (drains on the first flush after release); a save of a type
+**without** dirty tracking or on a `noCache()` manager **fails**; `flushDirty()` is a no-op that
+**keeps** the flags; `deleteAndEvict` **fails**; reads are unaffected.
+
+> ⚠️ **Gotcha** — a leaked `FreezeHandle` silently kills every future flush of that manager while the
+> dirty set grows until restart. Always try-with-resources. See [[Caching Managers]].
+
+**Write-back engine** (`manager.writeback`, under `flushDirty`):
+`new WriteBackFlusher(managerLog).persistBatch(manager, entities, mode, what, hooks, onPersisted)` —
+entities must arrive **already collected and mark-cleaned**. `FlushMode.BACKGROUND` (logs only,
+future always completes normally) vs `FORCED` (fails: `StorageWriteException`, or
+`OptimisticConflictException` for a lost race; both → the write failure is primary and the conflict
+is suppressed). Conflict branches, in test order: re-read failed → retry later · winner vanished →
+reset lock + re-create · `mergesOnConflict()` → merge, no `afterAdopt` · live re-dirtied → keep local
+values, adopt lock version only · live clean → **`ADOPT_WINNER`**. Every branch re-installs the same
+live instance as the canonical cell. `PersistedState.copyInto(live, stored)` ·
+`refuseAheadWrite(entity, what, key)`. See [[Write-Back & Conflict Resolution|Write-Back-and-Conflict-Resolution]].
+
+**Payload schema evolution** (`manager.entityschema`, the third version axis):
+`EntitySchema` (`getSchemaVersion`/`setSchemaVersion`, `INITIAL_SCHEMA_VERSION = 1`) ·
+`EntitySchemaMigrations.register(type, fromVersion[, mode], step)` (contiguous chain; `LAZY` default,
+`EAGER` cascades backwards) · `currentVersion(type)` · `hasChain(type)` ·
+`EntitySchemaMigratingCodec.wrap(type, inner, protectedIdentityFields…)` (always decorates an
+`EntitySchema` type) · `EntitySchemaSweeper.sweep(manager, SweepOptions[, keyParser])` →
+`SweepReport` · `isSweeping(storage, collection)` · marker `_entity_schema_sweeps` (a hint, never
+authority) · `ManagerLog` (`log(Level, String)`, `ManagerLog.SILENT`).
+
+> ⚠️ **Gotcha** — an uninitialized `int schemaVersion` (0) is **rejected** with
+> `EntitySchemaMigrationException`, and sweeping a type without dirty tracking throws
+> `IllegalArgumentException`. See [[Payload Schema Evolution|Payload-Schema-Evolution]].
+
 **Parent registries**: `new RefRegistry(parent)` chains to a parent — `parent()`, `resolver(type)`
 falls back **up** the chain (`register`/`manager` stay local), `isRegistered(type)` (local) vs
 `isRegisteredInChain(type)` (walks the chain). Private-then-shared: keep the chain shallow (yours →
@@ -317,4 +355,5 @@ and (Postgres) lossy — keep a TTL as the safety net. See [[Cross-Process Cache
 - [[CRUD Operations]] · [[Indexing & Queries|Indexing-and-Queries]] · [[Optimistic Locking]] · [[Transactions]] · [[Schema Migrations]].
 - [[Codecs]] · [[Defining Entities]] · [[Choosing a Backend]].
 - [[Caching & References|Caching-and-References]] · [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the manager add-on in full.
+- [[Write-Back & Conflict Resolution|Write-Back-and-Conflict-Resolution]] · [[Payload Schema Evolution|Payload-Schema-Evolution]] — the write-back engine and the payload axis.
 - [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] · [[FAQ / Troubleshooting|FAQ]] · [[Glossary]] · [[Dependency Versions & Overrides|Dependency-Versions-and-Overrides]].

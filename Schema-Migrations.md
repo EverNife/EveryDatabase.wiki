@@ -6,6 +6,12 @@ the backend base classes (`SqlMigration`, `MongoMigration`, `LocalFileMigration`
 `InMemoryMigration`) plus `getNativeClient` for full control. It also explains how migrations relate to
 the automatic table creation SQL does on its own.
 
+> 📌 **Note** — this is the **DDL axis**: it versions the *collection's structure*. Two other,
+> orthogonal axes also say "version": [Optimistic Locking](Optimistic-Locking) versions one *row* to
+> resolve concurrent writes, and [Payload Schema Evolution](Payload-Schema-Evolution) versions one
+> *entity's field shape* to upcast rows written by an older build. An entity can carry any
+> combination of the three.
+
 ---
 
 ## The 30-second version
@@ -267,6 +273,9 @@ DDL, data fixes.
 ## See also
 
 - [[The Async API]] — the `CompletableFuture<Void>` `migrate()` returns and how failures surface.
+- [[Payload Schema Evolution|Payload-Schema-Evolution]] — the per-entity payload axis, and the other user of the reserved `_` namespace.
+- [[Optimistic Locking]] — the per-row axis; the three are orthogonal.
+- [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — why `_schema_migrations` can never collide with a user collection.
 - [[Defining Entities]] — descriptors and the auto-created tables migrations complement.
 - [[Indexing & Queries|Indexing-and-Queries]] — declared indexes are reconciled by auto-create, not migrations.
 - [[Transactions]] — the other opt-in capability checked via `instanceof`.

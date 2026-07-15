@@ -66,6 +66,47 @@ dialect), a legal Mongo collection name, a legal directory name. A name that bre
 > name fails fast when you construct the descriptor, which is usually at class-load time for a
 > `static final` constant — so you find out immediately, not on first I/O.
 
+### The reserved `_` namespace
+
+Look again at "must start with a letter". That clause isn't just about SQL identifiers — **it is
+exactly what makes `_` a safe namespace.** Because no regular collection can *ever* begin with an
+underscore, the framework claims that space for its own metadata and no user collection can collide
+with it:
+
+| Reserved collection | What it holds | Documented on |
+|---|---|---|
+| `_schema_migrations` | the applied-DDL-migration ledger | [Schema Migrations](Schema-Migrations) |
+| `_entity_schema_sweeps` | per-collection eager payload-sweep progress | [Payload Schema Evolution](Payload-Schema-Evolution) |
+
+The guarantee is symmetric, and both halves are validated at `build()`:
+
+```java
+.collection("_my_stuff")     // ✗ IllegalStateException — regular descriptors reject the '_' prefix
+```
+
+The framework's own escape hatch is `Builder.reserved()`, which swaps the rule for
+`^_[a-zA-Z][a-zA-Z0-9_]*$` — a **single** leading underscore, then a normal identifier:
+
+```java
+EntityDescriptor.builder(String.class, SweepMarker.class)
+        .collection("_entity_schema_sweeps")
+        .reserved()                              // opt into the reserved namespace
+        .keyExtractor(SweepMarker::getCollection)
+        .codec(new JacksonJsonCodec<>(SweepMarker.class))
+        .build();
+```
+
+> ⚠️ **Gotcha** — **application code must not call `reserved()`.** It's public because the framework's
+> own descriptors are built with the same public builder, not because it's an extension point. A
+> reserved collection may be read, rewritten, or dropped by the framework at any time. `reserved()`
+> also rejects anything outside its namespace, so it isn't a way to bypass the naming rule — a
+> name without the underscore prefix throws just as loudly.
+
+> 📌 **Note** — a reserved collection is an ordinary collection in every other respect, **proven by
+> execution on all seven backends**: the `[base]` contract suite round-trips one (a real table on
+> SQL, a real collection on Mongo, a real file on Windows) and asserts it never leaks into the data
+> collection. It is a *namespace* convention, not a special storage mode.
+
 ---
 
 ## Keys: the cross-backend contract
@@ -197,4 +238,5 @@ reference for a keyed, indexed entity.
 - [[The Async API]] — why the oversized-key rejection arrives as an exceptional future.
 - [[Indexing & Queries|Indexing-and-Queries]] — declaring queryable fields on the descriptor.
 - [[CRUD Operations]] — using the repository the descriptor produces.
+- [[Schema Migrations]] · [[Payload Schema Evolution|Payload-Schema-Evolution]] — the two framework users of the reserved `_` namespace.
 - [[Caching & References|Caching-and-References]] — keys inside a `Ref` (the manager add-on).

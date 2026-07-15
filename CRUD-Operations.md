@@ -58,6 +58,14 @@ no-arg constructor works — see [[Defining Entities]] and [[Codecs]].
 | `count` | `count()` | `CompletableFuture<Long>` — total stored |
 | `all` | `all()` | `CompletableFuture<Stream<V>>` — every entity |
 
+Plus three members aimed at maintenance passes and cache sync rather than everyday CRUD:
+
+| Method | Signature | Returns |
+|---|---|---|
+| `saveAll` | `saveAll(Collection<V> entities, WriteMode mode)` | `CompletableFuture<Void>` — batch write under a mode |
+| `scanAll` | `scanAll(Cursor cursor, int limit)` | `CompletableFuture<Slice<ScanRow<V>>>` — key-ordered page |
+| `versions` | `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` — key → `lock_version`, content-free |
+
 The interface lives at `core/.../Repository.java`. Get one `Repository` per descriptor from a live
 `Storage`; it's cached, so `storage.repository(sameDescriptor)` hands back the same object.
 
@@ -127,6 +135,68 @@ long highScorers = repo.all().join()
 > 💡 **Tip** — `all()` is a full-collection read. For filtered reads, declare an index and use
 > `findBy` / `query` instead so the backend does the work — see [[Indexing & Queries|Indexing-and-Queries]].
 
+### `scanAll` — paginated maintenance scan that never hides a bad row
+
+```java
+CompletableFuture<Slice<ScanRow<TestPlayer>>> scanAll(Cursor cursor, int limit);
+```
+
+Key-ordered, match-all pagination for a full-collection sweep. Unlike `all()` it doesn't materialise
+the whole collection; unlike `query` it needs **no declared index** — it orders by the storage key
+itself. Begin with `Cursor.scan()` and follow `Slice.nextCursor()` until `hasNext()` is false:
+
+```java
+Cursor cursor = Cursor.scan();
+while (true) {
+    Slice<ScanRow<TestPlayer>> page = repo.scanAll(cursor, 256).join();
+    for (ScanRow<TestPlayer> row : page.content()) {
+        if (row.isFailed()) {                       // ALWAYS check this first
+            log.warn("undecodable row {}: {}", row.key(), row.error());
+            continue;
+        }
+        process(row.value());
+    }
+    if (!page.hasNext()) break;
+    cursor = page.nextCursor().orElseThrow();
+}
+```
+
+The point is `ScanRow`. Every other read **silently drops** a row whose stored payload won't decode;
+`scanAll` surfaces it (key + cause) so a maintenance pass can count it, name it in a log, and refuse
+to declare the scan complete instead of mistaking a shorter scan for a finished one.
+
+> ⚠️ **Gotcha** — `scanAll` does **not** spare you the decode. It still runs every row through the
+> descriptor's codec and hands you a `ScanRow` — what it avoids is *materialising the whole
+> collection* and *discarding failures silently*, not the decoding itself. (That's deliberate: any
+> decode-time transform on the codec, such as a payload-schema upcast, must run here too.)
+
+> ⚠️ **Gotcha** — **check `isFailed()` before `value()`.** A failed row carries a `null` value and a
+> non-`null` `error()`; a poisoned row straight into `row.value().getName()` is an NPE. On a failed
+> row `key()` is best-effort: backends that store the key separately (SQL, Mongo, InMemory) still
+> report the real key, while the file backends fall back to the file name (which equals the key when
+> it needed no sanitization).
+
+> 📌 **Note** — every backend implements true per-backend pagination, but the single-instance file
+> backends may return the whole collection in one page, treating `limit` as **advisory**.
+
+### `versions` — cheap key → version read
+
+```java
+CompletableFuture<Map<UUID, Long>> versions(Collection<UUID> keys);
+```
+
+A **content-free** read: key and version only, never the entity body (the file backends merely probe
+file/sub-document existence). It's the substrate the manager's polling cache sync uses to invalidate
+caches on backends without a native change feed — see
+[Cross-Process Cache Sync](Cross-Process-Cache-Sync).
+
+> ⚠️ **Gotcha** — the returned number is only meaningful where the backend **enforces** versioning
+> (MySQL/MariaDB, PostgreSQL, MongoDB). H2, local files and grouped files report `0` for every
+> existing key — as does any non-versioned descriptor — so **only presence/absence is reliable
+> there**: a poller can detect a *deletion* (a cached key missing from the result) but never an
+> in-place *update*. In-memory reports whatever version is stored on the entity. Which backends
+> enforce it is on [Optimistic Locking](Optimistic-Locking).
+
 ---
 
 ## Writing: `save` and `saveAll`
@@ -178,6 +248,33 @@ repo.saveAll(roster).join();
 > couple of entities; on SQL and Mongo it collapses many round-trips into one. `saveAll` is **not**
 > a transaction, though — for all-or-nothing semantics wrap it in `inTransaction(...)` on a
 > transactional backend (see [[Transactions]]).
+
+### `WriteMode` — never resurrect a deleted row
+
+```java
+CompletableFuture<Void> saveAll(Collection<TestPlayer> entities, WriteMode mode);
+```
+
+The default for every `save`/`saveAll` is `WriteMode.UPSERT`. The two-arg overload lets a maintenance
+pass opt out of inserting:
+
+| Mode | Key present | Key absent |
+|---|---|---|
+| `UPSERT` (the default) | replace | **insert** |
+| `UPDATE_ONLY` | update | **silent no-op** — never inserts |
+
+`UPDATE_ONLY` exists for passes that must never resurrect a row someone deleted concurrently — a
+full-collection rewrite running while other work deletes rows. It's what the eager payload-schema
+sweep writes with (see [Payload Schema Evolution](Payload-Schema-Evolution)).
+
+```java
+repo.saveAll(rewritten, WriteMode.UPDATE_ONLY).join();   // deleted-meanwhile keys stay deleted
+```
+
+> 📌 **Note** — `UPDATE_ONLY` **keeps the optimistic-lock guard** on a versioned descriptor: a
+> concurrent *update* still raises `OptimisticLockException` (report it as a conflict), while a
+> concurrent *delete* is absorbed as a no-op. The two are different events and stay distinguishable.
+> A `null` mode is treated as `UPSERT` and behaves exactly like `saveAll(Collection)`.
 
 ---
 
@@ -238,6 +335,8 @@ repo.find(aliceId)
 - [[Defining Entities]] — `EntityDescriptor.builder`, key extractor, collection rules.
 - [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key contract (`toString()` ≤ 255) and collection naming.
 - [[Codecs]] — how an entity becomes bytes; JSON vs YAML per backend.
-- [[Optimistic Locking]] — making `save` fail loudly on a concurrent write.
+- [[Optimistic Locking]] — making `save` fail loudly on a concurrent write; which backends enforce `versions()`.
 - [[Transactions]] — all-or-nothing writes across several calls.
+- [[Payload Schema Evolution|Payload-Schema-Evolution]] — the maintenance sweep built on `scanAll` + `WriteMode.UPDATE_ONLY`.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the poller `versions()` feeds.
 - [[Choosing a Backend]] — where the data actually lives.
