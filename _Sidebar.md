@@ -37,6 +37,8 @@
 - [Caching Managers](Caching-Managers)
 - [Cache Policies & Freshness](Cache-Policies-and-Freshness)
 - [Cross-Process Cache Sync](Cross-Process-Cache-Sync)
+- [Write-Back & Conflict Resolution](Write-Back-and-Conflict-Resolution)
+- [Payload Schema Evolution](Payload-Schema-Evolution)
 - [One Entity, Many Databases](One-Entity-Many-Databases)
 
 **Operations**
