@@ -395,6 +395,76 @@ public final class KeyOutcome<K> {
 `conflictedKeys()` are the keys whose cells were evicted (reload on next read); `erroredKeys()` are
 the keys whose cells were kept and that the next `flushDirty()` will retry.
 
+> 📌 **Note** — `flushDirty` is the manager-level flush. The engine underneath it — batch persist,
+> per-key reaction, and conflict resolution that re-adopts the stored winner into your live instance —
+> is `WriteBackFlusher`; see [Write-Back & Conflict Resolution](Write-Back-and-Conflict-Resolution)
+> when you own the flush pipeline.
+
+---
+
+## Freezing writes
+
+Sometimes you need this manager's persistence to *stop* for a moment — a live backend cutover is the
+motivating case: freeze, flush everything else, copy, rebind, release. A freeze suspends every
+persistence path **without losing a single write**:
+
+```java
+try (CachingManager.FreezeHandle freeze = manager.freezeWrites()) {
+    copyToTheNewBackend();
+}   // released here — the retained dirty set drains on the next flush
+```
+
+```java
+public Optional<FreezeHandle> tryFreezeWrites();   // take it, or empty if already frozen
+public FreezeHandle freezeWrites();                // same, but throws IllegalStateException
+public boolean isFrozen();                         // is persistence currently suspended?
+```
+
+`FreezeHandle` is `AutoCloseable` and **closing is idempotent**, so try-with-resources on top of an
+explicit early release is safe. Reads and pure cache operations are unaffected throughout.
+
+### What each path does while frozen
+
+| Path | Frozen behaviour |
+|---|---|
+| `saveAndCache` / `saveAllAndCache` on a **dirty-trackable** type | **updates the cell** and marks it dirty — the write is *deferred*, and drains on the first flush after release |
+| `saveAndCache` / `saveAllAndCache` on a type **without** dirty tracking | **fails** (`IllegalStateException`) |
+| `saveAndCache` / `saveAllAndCache` on a `noCache()` manager | **fails** (`IllegalStateException`) |
+| `flushDirty()` | a **no-op that preserves the dirty flags** |
+| `deleteAndEvict` | **fails** — a delete has no dirty state to retain, so it cannot be deferred |
+| reads (`peek`, `resolve`, `getAll`) | unaffected |
+
+The two failing save cases share one cause: a deferred write needs a **channel to drain through**, and
+that requires *both* halves — the value must be dirty-trackable (so it can be marked) **and** land in
+a cache cell (because `flushDirty()` scans cells). A value marked dirty outside the cache is one
+nothing would ever find, let alone persist.
+
+> 🧭 **Decision** — why fail instead of quietly accepting the save? Because reporting success for a
+> write nothing will ever persist is a **false durable write**: the caller believes the entity is
+> safe. A loud failure is strictly better than silent data loss, so the frozen manager refuses and
+> says which half is missing.
+
+### Three gotchas worth the ink
+
+> ⚠️ **Gotcha** — **a leaked handle is silent and unrecoverable.** Every future flush of that manager
+> dies quietly while the dirty set grows in memory until the process restarts. There is no watchdog.
+> **Always** use try-with-resources (or try/finally).
+
+> ⚠️ **Gotcha** — **don't check `isFrozen()` and then freeze** — that's a TOCTOU race that lets two
+> callers both "win". Taking the freeze is **atomic**, so `tryFreezeWrites()` *is* the guard: use its
+> `Optional` result as the answer to "is someone already doing this?".
+>
+> ```java
+> Optional<FreezeHandle> held = manager.tryFreezeWrites();
+> if (!held.isPresent()) return;          // someone else owns the cutover
+> try (FreezeHandle freeze = held.get()) { … }
+> ```
+
+> ⚠️ **Gotcha** — **the freeze covers only this manager's own persistence paths.** Code that collects
+> dirty entities itself and persists them elsewhere must consult `isFrozen()` **before** clearing
+> their dirty flags. Once cleared, the write is already unrecoverable and no later check can retain
+> it.
+
 ---
 
 ## Parent registries
@@ -454,6 +524,8 @@ stamp-ordered, but the value is shared mutable state and freshness is bounded:
 ## See also
 
 - [[Caching & References|Caching-and-References]] — the overview this page deepens; start there.
+- [[Write-Back & Conflict Resolution|Write-Back-and-Conflict-Resolution]] — the engine under `flushDirty`: batch persist, conflict branches, `ADOPT_WINNER`.
+- [[Payload Schema Evolution|Payload-Schema-Evolution]] — dirty tracking is what an eager schema sweep requires.
 - [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — drive `invalidate`/`evict` from other instances' writes.
 - [[Typed References (Ref)|Typed-References]] — what resolves *through* a manager, and cell memoization.
 - [[Cache Policies & Freshness|Cache-Policies-and-Freshness]] — `CachePolicy`, `CacheOptions.maxSize`, `@RefPolicy`, `purgeExpired`.

@@ -217,6 +217,73 @@ thrown.
 
 ---
 
+## Asking a backend at runtime: `enforcesOptimisticLock()`
+
+The table above is also **queryable**, so code that routes entities can check instead of hard-coding
+a backend list:
+
+```java
+if (!storage.enforcesOptimisticLock()) {
+    // this backend degrades a versioned descriptor to last-write-wins
+}
+```
+
+```java
+default boolean enforcesOptimisticLock();   // on Storage; defaults to false
+```
+
+It's a **capability question, not a per-descriptor one**: it says what the backend *would* do for a
+versioned descriptor, and answers the same for every descriptor. It defaults to `false` — a backend
+only claims enforcement by overriding:
+
+| Backend | Answers | Why |
+|---|:---:|---|
+| **MySQL / MariaDB** | `true` | the SQL base declares it |
+| **PostgreSQL** | `true` | **inherits** the SQL base; it never redeclares it |
+| **MongoDB** | `true` | declares it |
+| **H2** | `false` | **overrides the SQL base back to `false`** — it opts out |
+| Local Files · Grouped Files · In-Memory | `false` | the interface default |
+
+> 🧭 **Decision** — **why a boolean, when every other capability is an interface?** This is the one
+> deliberate exception to the "capabilities are interfaces, not flags" idiom
+> ([Architecture Overview](Architecture-Overview)). `H2SqlStorage extends SqlStorage`, so if
+> enforcement were a marker interface, H2 would have to **un-implement an interface it inherits** —
+> which Java cannot express. A subclass *can* override a method to answer `false` where its superclass
+> answers `true`. The type system picked the shape, not taste.
+
+### `SyncBindGuard` — fail fast on the one fatal combination
+
+A versioned descriptor on a non-enforcing backend is **perfectly safe while a single process writes**
+— and that's the common case, which is why nothing complains by default. It turns fatal only when
+several instances write: the version check silently degrades to last-write-wins, so one edit vanishes
+with **no error and no log line**, invisible until someone notices missing data.
+
+Because "risky but possibly deliberate" and "certainly wrong" are told apart only by *intent*, the
+guard makes you state it rather than guessing:
+
+```java
+import br.com.finalcraft.everydatabase.manager.sync.SyncBindGuard;
+
+// Throws IllegalStateException only when ALL THREE hold:
+//   descriptor is versioned  ∧  storage does NOT enforce  ∧  multi-instance intent declared
+SyncBindGuard.check("accounts", ACCOUNTS, storage, /* multiInstanceIntent */ true);
+```
+
+```java
+public static void check(String what, EntityDescriptor<?, ?> descriptor,
+                         Storage storage, boolean multiInstanceIntent);
+```
+
+Any other combination is a no-op. Call it at **bind time, once per entity**, so a misconfiguration
+fails at boot rather than corrupting data hours later. The message names the fix: route the entity to
+an enforcing backend, or drop the multi-instance intent.
+
+> 📌 **Note** — `SyncBindGuard` ships in the `everydatabase-manager` add-on
+> (`manager.sync`), next to [Cross-Process Cache Sync](Cross-Process-Cache-Sync) — the layer that
+> most often makes multi-instance intent explicit.
+
+---
+
 ## See also
 
 - [[The Async API]] — how the conflict surfaces (`CompletionException` → `OptimisticLockException`).
@@ -224,6 +291,10 @@ thrown.
 - [[Transactions]] — combine a transaction with versioning for multi-entity atomic updates.
 - [[Choosing a Backend]] — the capability matrix, including which backends enforce versioning.
 - [[Caching & References|Caching-and-References]] — `saveAndCache` auto-evicts the cache on a lock conflict.
+- [[Write-Back & Conflict Resolution|Write-Back-and-Conflict-Resolution]] — resolving a conflict by adopting the stored winner.
+- [[Payload Schema Evolution|Payload-Schema-Evolution]] — the *third* version axis (per-entity payload shape), and the sweep lease that rides on this one.
+- [[Schema Migrations]] — the DDL axis; the three are orthogonal.
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — where multi-instance intent usually becomes explicit (`SyncBindGuard`).
 - [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]] — the H2 silent-degrade trap and the `.versioned()` late-cast trap.
 
 [vtp]: https://github.com/EverNife/EveryDatabase/blob/master/core/src/test/java/br/com/finalcraft/everydatabase/data/VersionedTestPlayer.java
