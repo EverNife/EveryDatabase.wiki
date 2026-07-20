@@ -22,7 +22,7 @@ the Javadoc; the highlights are summarised here.
 | **Refs & managers** (`manager/`, `manager/README.md`) | Implemented | The `everydatabase-manager` add-on: why refs and caching are a separate façade module, the three decoupled concerns (serialization / type recovery / resolution), the cell + monotonic-stamp + tombstone model, and the **per-context `RefRegistry`** (no global registry). |
 | **Distribution modules** (`core/build.gradle`, `libby/build.gradle`) | Binding | The two distribution flavors (`core` / `libby`): the dependency-scope decisions, the **GPL MySQL-driver handling** (POM metadata in `core`, runtime download in `libby` — never bundled), the `slf4j` `compileOnly` decision, and why `libby`'s POM excludes core's transitive set. |
 | **Storage logging** (`log/` package) | Binding | The logging subsystem: the silent-by-default policy with an **unsuppressible ERROR floor**, the topic/level model, the privacy defaults (counts/durations, never content), the sink-resolution order, and the implementation checklist of which ops emit. |
-| **Cache sync** (`changefeed`, `manager.sync`) | Implemented | Cross-process cache invalidation: why a **capability** (`ChangeFeedStorage`) not a flag, the push (Mongo Change Streams / Postgres `LISTEN/NOTIFY`) vs pull (`PollingCacheSync` over `Repository.versions`) split per backend, why a late/duplicate/dropped event is **safe by construction** (the cell stamp guard), and why the consumer lives in `:manager` (where the cache is) while the capability lives in `:core`. |
+| **Cache sync** (`changefeed`, `manager.sync`) | Implemented | Cross-process cache invalidation: why a **capability** (`ChangeFeedStorage`) not a flag, the push (Mongo Change Streams / Postgres `LISTEN/NOTIFY`) vs pull (`PollingCacheSync` over `Repository.versions`) split per backend, why a late/duplicate/dropped event is **safe by construction** (the cell stamp guard), and why the consumer lives in `:manager` (where the cache is) while the capability lives in `:core`. Since 1.1.0 the routing — native feed and pub/sub transport alike — is scoped by **backend identity** (`Storage.backendIdentity()`) so a signal only reaches caches over the *same* physical store, with a `SyncParticipation` tri-state gating the transport's publish side. |
 | **This wiki** | Proposed | This wiki itself: taxonomy, page inventory, the source-of-truth hierarchy (README sells, wiki teaches, Javadoc specifies), and the callout/code/language conventions every page follows. |
 
 > 📌 **Note** — read each rationale next to the implementation it governs: the distribution decisions next to
@@ -64,6 +64,13 @@ Same principle again: optimistic locking is **enforced** only by the backends th
 (MySQL/MariaDB, PostgreSQL, Mongo). H2 *opts out* explicitly (`H2SqlRepository.supportsVersioning()`
 returns `false`) and degrades to plain upsert — documented and tested, never a silent lie. See
 [[Optimistic Locking]].
+
+The 1.1.0 cache-sync identity axis follows this **same idiom**: `Storage.backendIdentity()`,
+`syncParticipation()` and `isMachineLocalIdentity()` are `default` methods that *answer a question*,
+not marker interfaces — exactly the shape of `enforcesOptimisticLock()` above. A backend overrides
+them to declare its physical identity and how it joins transport sync; the default answers keep every
+existing backend working. A capability that adds **methods** is an interface; one that only answers a
+question stays a method.
 
 ---
 

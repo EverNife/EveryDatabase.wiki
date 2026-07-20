@@ -215,9 +215,9 @@ An **optional add-on module** — declare it alongside `everydatabase-manager` a
 (it brings the Jedis client; nothing else does). Available from **1.0.5**:
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.0.9'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.0.9'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.0.9'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.1.0'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.1.0'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.1.0'
 ```
 
 ### Wiring it: `.via(transport)`
@@ -292,6 +292,40 @@ you share a server.
 > colliding channel) is **surfaced to your error handler** (`onError(...)` / counted in `parseFailures()`),
 > not dropped silently. So a channel collision is **observable** — if you see parse failures climbing,
 > something else is publishing to your channel; give the app its own `.channel(...)`.
+
+### Scoping by physical store (backend identity)
+
+Since **1.1.0**, a signal is scoped by the **physical store** it came from, not merely the collection
+name. Every `Storage` answers `backendIdentity()` — a stable identity of the underlying store that never
+contains credentials (host:port/db for a server, an absolute path plus a machine discriminator for a
+file/local backend). This scoping works on **two levels**:
+
+- **In-memory routing** (`CacheSync`, for *every* transport **and** the native feed): an event carries
+  its origin `backendId`, and `CacheSync` only invalidates the managers that share that identity. Two
+  apps that share the Redis channel but keep separate physical stores no longer cross-invalidate.
+- **Physical channel** (Jedis transport specifically): the effective channel is `<channelBase>:<backendId>`,
+  and an instance subscribes only to the channels of the stores it actually reads. This is a **second,
+  orthogonal axis** to `channel()`: the **prefix isolates applications**, the **`:<backendId>` suffix
+  isolates stores within one application. The base channel is always subscribed too, so a producer that
+  sends no `backendId` (a pre-1.1.0 peer) still reaches everyone — backward-compatible.
+
+When two backends are textually different but you *know* they are the same physical store (two
+`localhost:3306` from different hosts' point of view, or two file directories a shared mount makes one),
+or you simply want to **declare** a store shareable, set **`sharedIdentity("...")`** on the config —
+when present, it *is* the backend identity, on every `*Config`.
+
+> ⚠️ **Gotcha — `SyncParticipation` and machine-local stores.** A tri-state
+> `syncParticipation` (`RECOMMENDED` default / `ALWAYS` / `NEVER`) on every `*Config` gates the
+> transport's **publish** side only (the native feed and the receive side are untouched). Under the
+> default `RECOMMENDED`, a **machine-local** backend — H2 `mem:`, LocalFile / GroupedFile, SQL / Mongo on
+> `localhost` — does **not** publish on the transport. That saves traffic for the common single-process
+> case, but it is exactly the setup people reach for when simulating "two instances" on one box: two
+> local processes syncing via Redis/Valkey over such a backend will **silently** stop seeing each other's
+> writes. The fix is to tell the library they are the same store — declare the **same**
+> `sharedIdentity("...")` on both configs, or `syncParticipation(SyncParticipation.ALWAYS)`. `ALWAYS` on a
+> machine-local backend still requires a `sharedIdentity`, or the bind **fails fast** with
+> `IllegalStateException` — publishing to a channel nobody else subscribes to would be a silent no-op, so
+> it is refused loudly rather than swallowed.
 
 ### Automatic fallback to polling
 

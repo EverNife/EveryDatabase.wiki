@@ -272,6 +272,26 @@ polling there catches **deletes only**. And the **PostgreSQL** push transport (`
 
 ---
 
+## 21. A machine-local backend does not publish on the pub/sub transport by default
+
+Since **1.1.0**, the pub/sub cache-sync transport scopes by **physical store**
+(`Storage.backendIdentity()`), and a tri-state `SyncParticipation` gates the publish side. Under the
+default **`RECOMMENDED`**, a backend whose identity is **machine-local** — H2 `mem:`, LocalFile /
+GroupedFile, or SQL / Mongo on `localhost` — **does not publish** signals on the transport. That is
+correct for the common single-process case (no wasted traffic), but it bites the "two instances on one
+dev box" setup: two local processes syncing via Redis/Valkey over such a backend never see each other's
+writes.
+
+> ⚠️ **Gotcha** — to make two local processes share signals over a machine-local backend, declare the
+> **same** `sharedIdentity("...")` on both configs (this decrees they are the *same* physical store),
+> or set `syncParticipation(SyncParticipation.ALWAYS)`. Note `ALWAYS` on a machine-local backend still
+> requires a `sharedIdentity`, or the bind **fails fast** with `IllegalStateException` — that throw is
+> the point: publishing to a channel nobody shares would be a silent no-op, so it is refused loudly.
+
+→ [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
+
+---
+
 ## See also
 
 - [[FAQ / Troubleshooting|FAQ]] — these traps as "exception → cause → fix".

@@ -226,7 +226,11 @@ default to size+time eviction over soft refs for the same reasons.
 >   staleness: short TTL for fast-moving data, longer for slow. Pair with `purgeExpired()` if
 >   unbounded. For *near-instant* cross-instance freshness instead of waiting out the TTL, add
 >   **[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]** — the TTL then becomes a safety net for a
->   dropped/missed event rather than your primary freshness bound.
+>   dropped/missed event rather than your primary freshness bound. Since 1.1.0, note the other side of
+>   this: if *this* instance runs over a **machine-local** backend under the default `RECOMMENDED`
+>   participation, it does **not** publish sync signals to the others — so for anyone depending on this
+>   instance's writes the TTL is still their only safety net, not just a backstop for lost events
+>   (see [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] on `sharedIdentity` / `SyncParticipation`).
 > - **`noCache()`** only for genuinely always-fresh reads (live scoreboards). It's a per-reference
 >   `@RefPolicy(noCache = true)` more often than a whole-manager default.
 
