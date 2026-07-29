@@ -117,6 +117,20 @@ CompletableFuture<Long>    count();
 `exists` is cheaper than `find(...).thenApply(Optional::isPresent)` — backends answer it without
 materializing the entity. `count()` is the total number of stored entities in the collection.
 
+A row whose payload does not decode **is counted** — it occupies storage, and a later write to its
+key overwrites it, so it exists. `all()` and `query()` skip it instead, which makes
+`count() != all().count()` the signal that the collection holds a poisoned row rather than a bug;
+`scanAll` is what names it.
+
+> ⚠️ **Gotcha (grouped files only)** — `count()` and `keys()` **throw** on a key file that cannot be
+> parsed at all, instead of leaving it out. A key file there holds every collection sharing its key,
+> so one that will not parse belongs to *no* collection: skipping it under-reports the collection
+> being counted, counting it inflates every other collection in the directory. Neither number is
+> true, so the call refuses and names the file. Run `scanAll` to list every offending file, then
+> repair or remove it. This is **not** the poisoned row above — that file parses and declares the
+> collection, so it is unambiguously a row of it and still counts. No other backend can reach this
+> state. See [[Grouped Files|Grouped-Files]].
+
 ### `all` — stream every entity
 
 ```java

@@ -297,6 +297,35 @@ writes.
 
 ---
 
+## 22. On grouped files, `count()` and `keys()` can throw
+
+Every other backend attributes a stored row to a collection by construction, so its count is never
+incomplete. **Grouped files can't**: one key file holds every collection sharing its key, so a file
+that will not parse belongs to *no* collection. Skipping it under-reports the collection you asked
+about; counting it inflates every other collection in the directory.
+
+Neither number is true, so `count()` and `keys()` **refuse to answer**, naming the file:
+
+```
+GroupedFile: cannot count 'ec_accounts': key file 'a3f1c2.json' is not a readable document,
+so it belongs to no collection and any answer would be a guess. Use scanAll() to list every
+unreadable file, then repair or remove it.
+```
+
+> ⚠️ **Gotcha** — this is **not** the poisoned row. A file that parses and declares your collection
+> is unambiguously a row of it: `count()` counts it, `all()` skips it, and `count() != all().count()`
+> stays the tell-tale. Only a document broken *as a document* triggers the refusal. `all()` and
+> `query()` keep skipping it either way — they hand back entities, so omitting what they cannot read
+> is their contract everywhere — and `scanAll()` is what names every offending file.
+
+> 💡 **Tip** — a boot guard or health check that calls `count()` on a grouped-file store must decide
+> what an unreadable store means to it. "Refuse to start" is usually right: the alternative is running
+> on data you cannot fully see.
+
+→ [[Grouped Files|Grouped-Files]]
+
+---
+
 ## See also
 
 - [[FAQ / Troubleshooting|FAQ]] — these traps as "exception → cause → fix".

@@ -187,6 +187,41 @@ Crucially, the backend still **validates index declarations** before scanning:
 
 ---
 
+## A key file nobody can parse
+
+This is the one backend where a stored file can belong to **no** collection. A key file aggregates
+every collection sharing its key, so if the document itself will not parse, nothing inside it can be
+attributed: skipping it under-reports the collection being read, and counting it inflates every
+other collection in the directory.
+
+Because neither number is true, the reads that answer with a **number or a set** refuse:
+
+```
+GroupedFile: cannot count 'ec_accounts': key file 'a3f1c2.json' is not a readable document,
+so it belongs to no collection and any answer would be a guess. Use scanAll() to list every
+unreadable file, then repair or remove it.
+```
+
+| Read | On an unparseable key file |
+|---|---|
+| `count()` | **throws** `IllegalStateException`, naming the file |
+| `keys(...)` | **throws** `IllegalStateException`, naming the file |
+| `all()` / `query(...)` | skips it, logs a `WARN` — they hand back entities, so omitting one they cannot read is their contract everywhere |
+| `scanAll(...)` | reports it as a failed `ScanRow` — **this is the diagnosis**, run it when a count fails |
+| `find(key)` / `exists(key)` | throws for **that key only**; other keys are unaffected |
+
+> ⚠️ **Gotcha** — do not confuse this with a **poisoned row**: a key file that parses fine and
+> declares the collection, whose payload does not decode. That row is unambiguously yours, so
+> `count()` counts it, `all()` skips it, and `count() != all().count()` is the intended tell-tale.
+> Only a file broken *as a document* triggers the refusal above.
+
+> 💡 **Tip** — a boot-time `count()` on a grouped-file store can now fail. If your startup treats
+> the count as infallible (a guard, a health check), decide explicitly what an unreadable store
+> means to it — usually "refuse to start" is the right answer, since the alternative is running on
+> data you cannot fully see.
+
+---
+
 ## No transactions
 
 `GroupedFileStorage` does **not** implement `tx.TransactionalStorage`. There is no `inTransaction`.

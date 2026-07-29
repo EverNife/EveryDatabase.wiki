@@ -24,6 +24,22 @@ accepted **only** by the file backends (LocalFile and GroupedFile). → [[Codecs
 
 ---
 
+### `IllegalStateException` — unreadable grouped-file key file
+
+> *"GroupedFile: cannot count 'x': key file 'y.json' is not a readable document …"* from `count()` or
+> `keys(...)`.
+
+**Cause.** A key file in the directory will not parse at all. It holds every collection sharing its
+key, so a broken document belongs to *no* collection: skipping it under-reports the collection you
+asked about, counting it inflates every other one. Neither number is true, so the call refuses rather
+than returning a confident wrong answer.
+
+**Fix.** Run `scanAll(Cursor.scan(), n)` — every offending file comes back as a failed `ScanRow` whose
+`key()` is the file name. Repair or delete those files, then retry. `all()` and `query()` keep working
+throughout (they skip what they cannot read, as on every backend). → [[Grouped Files|Grouped-Files]]
+
+---
+
 ### `IllegalArgumentException` — undeclared query field
 
 > *"… is not declared as an index …"* from `findBy(...)` or `query(...)`.

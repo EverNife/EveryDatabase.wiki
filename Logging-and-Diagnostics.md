@@ -52,7 +52,7 @@ errors stay visible.
 | Level | When it fires |
 |---|---|
 | `ERROR` | I/O errors, codec failures, any exception that propagates to the caller. **Never suppressible.** |
-| `WARN` | Degraded-but-survived: a corrupt row skipped, an optimistic-lock conflict, an odd backfill result. |
+| `WARN` | Degraded-but-survived: a corrupt row skipped by a read that hands back entities (`all`/`query`/`scanAll`), an optimistic-lock conflict, an odd backfill result. A read that answers with a count or a key set does not degrade — it fails at `ERROR`. |
 | `INFO` | Milestones: init/close, index created/dropped, migration applied, batch write done. |
 | `DEBUG` | Per-op detail: individual save/delete, a query with its result count, tx begin/commit, progress ticks. |
 | `TRACE` | Maximum: per-entity find/exists, low-level internals. Low-traffic diagnostics only. |
