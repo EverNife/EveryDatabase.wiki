@@ -184,7 +184,8 @@ each event to the right manager's `invalidate`/`evict`. → [[Cross-Process Cach
 The **pull** counterpart for backends without a push feed. On an interval it reads the current
 `lock_version` of each manager's *cached* keys via `Repository.versions(...)` and invalidates on a
 version bump / evicts on a backend delete. Update detection needs a versioned descriptor
-(H2/LocalFile/GroupedFile report `0`, so polling there catches only deletes). →
+(H2 reports `0`, so polling there catches only deletes; the file backends stamp the file and do
+detect updates). →
 [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]
 
 ### Origin id

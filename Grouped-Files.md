@@ -83,6 +83,7 @@ directory, holding **every collection that shares that key** as a sub-node:
 ```
 playerdata/
   _schema/
+    layout.json                    # reserved: the format, key spaces and fan-out of this directory
     migrations.json                # reserved: applied migration versions (isolated in a sub-dir)
   5f1e8400-e29b-41d4-a716-446655440000.yml
   9a2c….yml
@@ -144,6 +145,13 @@ import br.com.finalcraft.everydatabase.codec.JacksonYamlCodec;
 > `GroupedFileConfig` fails fast with `IllegalStateException`. A codec that is neither JSON nor YAML
 > (an opaque/binary codec) can't be embedded into the structured aggregate document and is rejected
 > with `IllegalArgumentException`. Pick one format per base directory.
+
+**Since 1.2.0 the directory remembers.** The format is written to `_schema/layout.json` on first use,
+so *reopening* a YAML directory with a JSON codec fails instead of quietly reporting an empty
+collection and starting a parallel set of `.json` files beside the `.yml` ones holding the data. A
+directory that predates the file has its format inferred from the extensions on disk and written
+down; one that already holds both formats refuses to open, listing how many files of each it found —
+that is the fingerprint of a mismatch that already happened, and only you can say which set to keep.
 
 Grouped files and [[Local Files]] are the **only two backends that accept YAML** — SQL, Mongo, and
 in-memory require a JSON codec (`codec.isJsonCodec()`). See [[Codecs]].
@@ -249,8 +257,93 @@ changes, source untouched.
 | [[Schema Migrations]] | ✅ (tracked in `_schema/migrations.json`) |
 | [Indexing & Queries](Indexing-and-Queries) | ⚠️ full scan (no real index) |
 | [[Optimistic Locking]] | ❌ (degrades to upsert) |
-| Change feed | ❌ *(no push feed in v1; poll)* |
+| Change feed | ✅ *(OS watch service — sees edits made outside the app)* |
+| Key-major reads/writes | ✅ `KeyMajorStorage` |
 | Persistence | Durable (one file per key) |
+
+---
+
+<a id="key-spaces"></a>
+## Key spaces and fan-out *(1.2.0)*
+
+One base directory tends to accumulate collections keyed by unrelated things — player UUIDs, account
+UUIDs, free-form cooldown ids. They share the directory but never share a meaningful key, so every
+scan reads files that cannot hold what it is looking for, and an accidental key collision puts two
+unrelated collections in the same file, behind the same lock.
+
+A **key space** gives a group of collections its own sub-directory, its own listing and its own locks:
+
+```java
+GroupedFileConfig config = GroupedFileConfig.builder(Paths.get("playerdata"))
+    .keySpace("player",  "PlayerData", "AuthMe")
+    .keySpace("account", "Accounts")
+    .build();
+```
+
+```
+playerdata/
+  _schema/layout.json
+  player/5f1e8400-….yml            # PlayerData + AuthMe for that UUID
+  account/2b7f….yml
+  cooldowns_….yml                  # a collection that declared none stays in the base
+```
+
+Collections are declared **grouped by key space** on purpose: co-location is what a key space *means*,
+and listing the members together makes a typo look wrong instead of quietly splitting one entity's
+file in two. Declaring none leaves the tree byte-for-byte as it was.
+
+**Fan-out** handles the key space that is genuinely large — ten thousand files in one directory
+already slows listing down on NTFS:
+
+```java
+.keySpace("player", GroupedFilePartitioner.hashFanout(2), "PlayerData")
+// -> playerdata/player/10/c5/5f1e8400-….yml
+```
+
+`flat()` (the default), `hashFanout(levels)` — SHA-1 of the key, two hex digits per level, identical
+on every JVM and OS — and `prefix(chars)` for a tree you can navigate by eye. Point reads never scan:
+the path is computed, not searched.
+
+> ⚠️ **Where a file lives is a file operation, not a config change.** Placement and fan-out are
+> recorded in `_schema/layout.json`, and a configuration that disagrees with the record **fails to
+> open**. Move the files first, once:
+>
+> ```java
+> GroupedFileRelayout.relayout(config);      // then open the storage
+> ```
+>
+> It moves *entries*, not files — a key file holds collections that are staying put, so it is split
+> rather than moved — prunes the bucket directories it empties, and does nothing on a second run.
+
+---
+
+<a id="key-major"></a>
+## Reading and writing a whole key at once *(1.2.0)*
+
+Every collection of one key already lives in one file, behind one lock, so grouped files implement
+the `KeyMajorStorage` capability. Check for it with `instanceof` and fall back on backends that store
+collections apart:
+
+```java
+if (storage instanceof KeyMajorStorage kms) {
+    KeyBundle bundle = kms.loadKey(uuid, PLAYER_DATA, ECONOMY, HOMES).join();   // one parse
+    PlayerData data = bundle.get(PLAYER_DATA).orElseGet(PlayerData::new);
+    …
+    kms.batchKey(uuid, b -> b                                                   // one atomic move
+        .put(PLAYER_DATA, data).put(ECONOMY, eco).put(HOMES, homes)).join();
+} else {
+    PlayerData data = storage.repository(PLAYER_DATA).find(uuid).join().orElseGet(PlayerData::new);
+    …
+}
+```
+
+Beyond the saved I/O, the batch is the only version that is **atomic**: N separate saves can be
+interrupted between two of them and leave the key half-updated.
+
+> ⚠️ **Atomicity is per key and nothing more.** Grouped files still do **not** implement
+> [[Transactions]] — there is no rollback, no isolation beyond the per-key lock, and no way to span
+> two keys. All descriptors must share a key space; ones that don't have no file in common, so the
+> call is refused rather than quietly doing N reads.
 
 ---
 

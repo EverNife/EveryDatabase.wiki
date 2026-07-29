@@ -76,7 +76,8 @@ CompletableFuture<HealthStatus> health();     // isConnected() / details()
 | `delete(K key)` | `CompletableFuture<Boolean>` | `true` if it existed |
 | `exists(K key)` | `CompletableFuture<Boolean>` | |
 | `count()` | `CompletableFuture<Long>` | |
-| `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` | cheap key+version read; enforcing backends report `lock_version`, H2/LocalFile/GroupedFile report `0`, InMemory the stored version; absent keys omitted; powers cache-sync polling |
+| `versions(Collection<K> keys)` | `CompletableFuture<Map<K, Long>>` | cheap key+version read; the value is **opaque** and comparable only with an earlier reading of the same key on the same backend. Enforcing backends report `lock_version`, the file backends a stamp derived from the file, H2 and non-versioned descriptors `0`, InMemory the stored version; absent keys omitted; powers cache-sync polling |
+| `keys(Cursor, int limit)` | `CompletableFuture<Slice<String>>` | key-ordered page of **storage keys only** — no payload read, nothing decoded. Index-only on SQL, covered query on Mongo, directory listing on the file backends. A row whose payload is unreadable still appears (same rule as `count()`); a sanitised file-name key does not round-trip to `find` |
 | `all()` | `CompletableFuture<Stream<V>>` | |
 | `scanAll(Cursor cursor, int limit)` | `CompletableFuture<Slice<ScanRow<V>>>` | key-ordered page, no index needed; start at `Cursor.scan()`, follow `Slice.nextCursor()`. Still decodes each row, but surfaces a failure as `ScanRow.isFailed()`/`error()` instead of dropping it — **check `isFailed()` before `value()`** |
 | `findBy(String fieldPath, Object value)` | `CompletableFuture<List<V>>` | declared index only |

@@ -81,6 +81,7 @@ its key:
 
 ```
 data/
+  _schema_layout.json              # reserved: which format each collection is stored in
   _schema_migrations.json          # reserved: applied migration versions
   players/
     5f1e8400-e29b-41d4-a716-446655440000.json
@@ -119,6 +120,15 @@ EntityDescriptor<UUID, PlayerData> PLAYERS = EntityDescriptor.builder(UUID.class
         .codec(new JacksonYamlCodec<>(PlayerData.class))       // -> data/players/<uuid>.yml
         .build();
 ```
+
+> ⚠️ **The store remembers which format a collection uses** (since 1.2.0). Every path this backend
+> resolves ends in `codec.fileExtension()`, so *reopening* a `.yml` collection with a JSON codec used
+> to match no files, report the collection as empty, and write a parallel `.json` file beside the one
+> holding the data — no error anywhere. The extension is now recorded **per collection** in
+> `_schema_layout.json` (per collection, because each owns a sub-directory and two collections in one
+> store may legitimately differ), and a mismatch fails the open. A collection that predates the file
+> has its extension inferred from what is on disk; one already holding both formats refuses to open,
+> listing how many files of each it found.
 
 ```yaml
 # data/players/5f1e8400-….yml
@@ -214,6 +224,26 @@ storage.register(new V1_Seed()).migrate().join();
 A common pattern: **ship small deployments on local files, let operators flip to MariaDB/Mongo for
 large ones** and move the live data with [[Moving Data Between Backends]] — no code changes, source
 untouched.
+
+---
+
+## Capabilities this backend supports
+
+| Capability | Local Files |
+|---|:---:|
+| [[Transactions]] | ❌ |
+| [[Schema Migrations]] | ✅ (tracked in `_schema_migrations.json`) |
+| [Indexing & Queries](Indexing-and-Queries) | ⚠️ full scan (no real index) |
+| [[Optimistic Locking]] | ❌ (degrades to upsert) |
+| Change feed | ✅ *(OS watch service — sees edits made outside the app)* |
+| Persistence | Durable (one file per entity) |
+
+> 📌 **The change feed is what makes hand-editing safe** (since 1.2.0). An administrator editing a
+> file directly invalidates the caches over it exactly like a write through the API — no other
+> backend can report that. `CacheSync.attach(storage)` takes the push path with no poll interval.
+> Two things to know: a file event carries **no origin** (a file system has nowhere to record who
+> wrote it), so a local write echoes back and re-marks the cell it just refreshed; and on macOS the
+> JDK falls back to an internal polling watcher with second-scale latency.
 
 ---
 

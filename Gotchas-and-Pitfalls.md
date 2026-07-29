@@ -256,17 +256,22 @@ concurrent-write conflict; if that matters, reconcile explicitly rather than rel
 
 ---
 
-## 20. Cache-sync polling catches only deletes without versioning — and Postgres `NOTIFY` is lossy
+## 20. Cache-sync polling needs a version that moves — and Postgres `NOTIFY` is lossy
 
-[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] has two sharp edges. On a **poll** backend
-(MySQL/MariaDB, H2, LocalFile, GroupedFile) `PollingCacheSync` detects an in-place *update* only when
-the descriptor is **versioned** (`@OptimisticLock`); a non-versioned descriptor — and
-**H2/LocalFile/GroupedFile**, which don't enforce `lock_version` — report version `0` for every key, so
+[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] has two sharp edges. `PollingCacheSync` detects
+an in-place *update* only when the backend reports a **number that grows** for the key. A **versioned**
+descriptor (`@OptimisticLock`) supplies one wherever the lock is enforced; the **file backends** derive
+one from the file itself, so they detect updates without a lock column. **H2 is the exception** — it
+reports version `0` for every existing key, as does a non-versioned descriptor over SQL/Mongo, and
 polling there catches **deletes only**. And the **PostgreSQL** push transport (`LISTEN/NOTIFY`) is
 **fire-and-forget**: an instance disconnected during a `NOTIFY` misses that event.
 
 > ⚠️ **Gotcha** — always keep a `CachePolicy.ttl(...)` as the safety net under cache sync, and use a
-> **versioned** descriptor if you need updates (not just deletes) to propagate on a poll backend.
+> **versioned** descriptor if you need updates (not just deletes) to propagate on H2 or on a
+> non-versioned descriptor.
+
+> 📌 **On grouped files the stamp is per _file_**, which holds every collection sharing that key:
+> writing one of them makes the others reload once for nothing. A false reload, never a stale read.
 
 → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] · [[Optimistic Locking]]
 

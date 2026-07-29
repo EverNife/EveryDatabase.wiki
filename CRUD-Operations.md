@@ -191,7 +191,8 @@ caches on backends without a native change feed — see
 [Cross-Process Cache Sync](Cross-Process-Cache-Sync).
 
 > ⚠️ **Gotcha** — the returned number is only meaningful where the backend **enforces** versioning
-> (MySQL/MariaDB, PostgreSQL, MongoDB). H2, local files and grouped files report `0` for every
+> (MySQL/MariaDB, PostgreSQL, MongoDB). The file backends report a stamp derived from the file
+> itself, which gives them update detection without a lock column. H2 reports `0` for every
 > existing key — as does any non-versioned descriptor — so **only presence/absence is reliable
 > there**: a poller can detect a *deletion* (a cached key missing from the result) but never an
 > in-place *update*. In-memory reports whatever version is stored on the entity. Which backends

@@ -198,16 +198,16 @@ CacheSync sync = CacheSync.auto()
 ## Pub/sub transport over Redis/Valkey (`everydatabase-manager-jedis`)
 
 The third mechanism: an **explicit pub/sub transport**, decoupled from the data backend. Where a backend
-has **no native feed** (MySQL/MariaDB, H2, LocalFile, GroupedFile), `CacheSync` would otherwise poll; a
+has **no native feed** (MySQL/MariaDB, H2), `CacheSync` would otherwise poll; a
 transport replaces that poll with **real push** over a Redis/Valkey channel — lower latency, no periodic
 `versions(...)` load on your database.
 
 > 🧭 **When is it worth it?**
-> - ✅ **Use it on a feedless backend** (MySQL/MariaDB/H2/...): the sweet spot. You go from "poll every
+> - ✅ **Use it on a feedless backend** (MySQL/MariaDB/H2): the sweet spot. You go from "poll every
 >   N seconds" to instant push, and the database stops answering version-check queries on a timer.
-> - 🤷 **Already on Mongo or PostgreSQL?** They have a **native** change feed (Change Streams /
->   `LISTEN/NOTIFY`) that already pushes — adding Jedis buys you **little** and just adds a server to
->   run. Only reach for it to get one uniform channel across mixed backends, or to move invalidation
+> - 🤷 **Already on Mongo, PostgreSQL, or a file backend?** They have a **native** change feed
+>   (Change Streams / `LISTEN/NOTIFY` / the OS watch service) that already pushes — adding Jedis buys
+>   you **little** and just adds a server to run. Only reach for it to get one uniform channel across mixed backends, or to move invalidation
 >   traffic off the database. Otherwise stick with the native feed.
 > - ❌ **Single instance?** You don't need cache sync at all.
 

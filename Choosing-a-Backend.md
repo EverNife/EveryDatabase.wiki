@@ -56,8 +56,8 @@ interface, so the compiler stops you from misusing it.
 | **PostgreSQL** | `createPostgreSQL` | ✅ | ✅ | ✅ native column + B-tree | ✅ enforced | ✅ push | Durable |
 | **H2** (mem / file / tcp) | `createH2` | ✅ | ✅ | ✅ native column + B-tree | ❌ *(by design)* | ❌ *(poll)* | Durable / ephemeral |
 | **MongoDB** | `createMongo` | ✅ *(replica set)* | ✅ | ✅ native index | ✅ enforced | ✅ push | Durable |
-| **Local files** | `createLocalFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ❌ *(poll)* | Durable (one file per entity) |
-| **Grouped files** | `createGroupedFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ❌ *(poll)* | Durable (one file per key) |
+| **Local files** | `createLocalFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ✅ push *(watch service)* | Durable (one file per entity) |
+| **Grouped files** | `createGroupedFile` | ❌ | ✅ | ⚠️ full scan (no real index) | ❌ | ✅ push *(watch service)* | Durable (one file per key) |
 | **In-memory** | `createInMemory` | ✅ *(no isolation)* | ✅ *(ephemeral ledger)* | ✅ in-memory map | ❌ | ✅ push *(per-process)* | Ephemeral |
 
 A few rows deserve a footnote:
@@ -81,10 +81,16 @@ A few rows deserve a footnote:
   `IllegalArgumentException` like every other backend**, so a query that works on files keeps working
   when you swap to SQL.
 - **Change feed** ([[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]) is the `changefeed.ChangeFeedStorage`
-  capability — a backend-native **push** of "entity X changed" so the manager's `CacheSync` can
-  invalidate other instances' caches. **Mongo** (Change Streams), **PostgreSQL** (`LISTEN/NOTIFY`), and
-  **InMemory** push; the rest use **version polling** — same `CacheSync` API, just a poll interval.
-  Complementary to optimistic locking: locking guards *writes*, the change feed cures *read* staleness.
+  capability — a **push** of "entity X changed" so the manager's `CacheSync` can invalidate other
+  instances' caches. **Mongo** (Change Streams), **PostgreSQL** (`LISTEN/NOTIFY`), **InMemory**, and —
+  since 1.2.0 — **both file backends** (the OS watch service) push; MySQL/MariaDB and H2 use **version
+  polling**, same `CacheSync` API, just a poll interval. Complementary to optimistic locking: locking
+  guards *writes*, the change feed cures *read* staleness.
+
+  The file backends' feed is the only one that sees a change made **outside the application** — an
+  administrator editing a file by hand. Two caveats: its events carry **no origin** (a file system has
+  nowhere to record who wrote a file), so a local write echoes back as a self-invalidation; and on
+  macOS the JDK falls back to an internal polling watcher with second-scale latency.
 - **Persistence** — "Durable" means the data survives a process restart (unlike the ephemeral
   in-memory store). For the **file backends**, that durability is **crash-atomic, not fsync-durable**:
   the `.tmp` + `ATOMIC_MOVE` write never leaves a torn file, but it isn't fsynced, so the very last
