@@ -83,7 +83,7 @@ directory, holding **every collection that shares that key** as a sub-node:
 ```
 playerdata/
   _schema/
-    layout.json                    # reserved: the format, key spaces and fan-out of this directory
+    layout.json                    # reserved: the container format of this directory
     migrations.json                # reserved: applied migration versions (isolated in a sub-dir)
   5f1e8400-e29b-41d4-a716-446655440000.yml
   9a2c….yml
@@ -101,7 +101,7 @@ AuthMe:                            # collection 2, same UUID key
   passwordHash: "…"
 ```
 
-Collections only co-locate when they share the same key space (the same `key.toString()`).
+Collections co-locate when their keys stringify to the same value.
 
 > 🧭 **When this shines** — a player whose data is spread across many logical collections, loaded on
 > join and persisted on quit as a **single** read/write per key. One file is the whole entity-root.
@@ -298,57 +298,30 @@ changes, source untouched.
 
 ---
 
-<a id="key-spaces"></a>
-## Key spaces and fan-out *(1.2.0)*
+<a id="one-directory"></a>
+## One directory is one group of keys
 
-One base directory tends to accumulate collections keyed by unrelated things — player UUIDs, account
-UUIDs, free-form cooldown ids. They share the directory but never share a meaningful key, so every
-scan reads files that cannot hold what it is looking for, and an accidental key collision puts two
-unrelated collections in the same file, behind the same lock.
+Every key file lives **directly under the base directory**, and every scan reads all of them. So a
+base directory that accumulates collections keyed by unrelated things — player UUIDs, account ids,
+free-form cooldown names — is paying twice: the collections never share a meaningful key, an
+accidental collision would put two of them in one file behind one lock, and each pays for the other's
+files on every `count()`, `all()`, `query()` and `keys()`.
 
-A **key space** gives a group of collections its own sub-directory, its own listing and its own locks:
-
-```java
-GroupedFileConfig config = GroupedFileConfig.builder(Paths.get("playerdata"))
-    .keySpace("player",  "PlayerData", "AuthMe")
-    .keySpace("account", "Accounts")
-    .build();
-```
-
-```
-playerdata/
-  _schema/layout.json
-  player/5f1e8400-….yml            # PlayerData + AuthMe for that UUID
-  account/2b7f….yml
-  cooldowns_….yml                  # a collection that declared none stays in the base
-```
-
-Collections are declared **grouped by key space** on purpose: co-location is what a key space *means*,
-and listing the members together makes a typo look wrong instead of quietly splitting one entity's
-file in two. Declaring none leaves the tree byte-for-byte as it was.
-
-**Fan-out** handles the key space that is genuinely large — ten thousand files in one directory
-already slows listing down on NTFS:
+Keeping them apart is a second storage over a second directory. There is no config knob for it, and
+none is needed — a directory already *is* the unit of separation:
 
 ```java
-.keySpace("player", GroupedFilePartitioner.hashFanout(2), "PlayerData")
-// -> playerdata/player/10/c5/5f1e8400-….yml
+Storage players  = Storages.createGroupedFile(new GroupedFileConfig(base.resolve("player")));
+Storage accounts = Storages.createGroupedFile(new GroupedFileConfig(base.resolve("account")));
 ```
 
-`flat()` (the default), `hashFanout(levels)` — SHA-1 of the key, two hex digits per level, identical
-on every JVM and OS — and `prefix(chars)` for a tree you can navigate by eye. Point reads never scan:
-the path is computed, not searched.
+Each gets its own directory, listing, lock map, layout file and migration ledger.
 
-> ⚠️ **Where a file lives is a file operation, not a config change.** Placement and fan-out are
-> recorded in `_schema/layout.json`, and a configuration that disagrees with the record **fails to
-> open**. Move the files first, once:
->
-> ```java
-> GroupedFileRelayout.relayout(config);      // then open the storage
-> ```
->
-> It moves *entries*, not files — a key file holds collections that are staying put, so it is split
-> rather than moved — prunes the bucket directories it empties, and does nothing on a second run.
+> ⚠️ **Key files in a sub-directory make the open fail.** Only the base directory is read, so those
+> files would be invisible: the format would be inferred as if the directory were empty, the
+> collections would report nothing, and the first save would write a second copy beside data nobody
+> can see. The error names the sub-directory — open a storage over *it*, or move the files up into
+> the base first.
 
 ---
 
@@ -377,8 +350,7 @@ interrupted between two of them and leave the key half-updated.
 
 > ⚠️ **Atomicity is per key and nothing more.** Grouped files still do **not** implement
 > [[Transactions]] — there is no rollback, no isolation beyond the per-key lock, and no way to span
-> two keys. All descriptors must share a key space; ones that don't have no file in common, so the
-> call is refused rather than quietly doing N reads.
+> two keys.
 
 ---
 
