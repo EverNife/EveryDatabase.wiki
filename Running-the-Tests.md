@@ -142,7 +142,7 @@ The refs/caching module ([[Caching & References|Caching-and-References]]) has it
 ```
 
 It runs on the **embedded** backends (InMemory / H2 / LocalFile), needing no Docker for the bulk of its
-coverage. The heterogeneous fan-out test `MultiBackendRefExampleTest` resolves one root across **all six
+coverage. The heterogeneous-backend test `MultiBackendRefExampleTest` resolves one root across **all six
 real backends when Docker is up** and **self-skips** otherwise — an embedded-only variant always runs.
 Test entities live under the module's `testdata` (and `testdata.multibackend`) packages.
 

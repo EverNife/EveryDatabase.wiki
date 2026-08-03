@@ -69,7 +69,7 @@ Maven. Append `!!` (Gradle) to force a downgrade.
 ### Override Jackson
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.0'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.1'
 implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.1'   // also pull yaml to match
 implementation 'com.fasterxml.jackson.dataformat:jackson-dataformat-yaml:2.22.1'
 ```
@@ -103,7 +103,7 @@ runtimeOnly 'com.mysql:mysql-connector-j:8.4.0!!'   // '!!' forces this exact ve
 Only target SQL? Exclude the Mongo driver entirely:
 
 ```groovy
-implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.2.0') {
+implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.2.1') {
     exclude group: 'org.mongodb'
 }
 ```

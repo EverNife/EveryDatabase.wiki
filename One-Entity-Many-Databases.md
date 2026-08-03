@@ -136,7 +136,7 @@ flowchart TB
 > 📌 **Note** — in the test this runs against all six **real** backends when Docker is up
 > (`a_root_entity_fans_out_across_six_different_databases`) and against an **embedded-only**
 > arrangement that always runs — H2, LocalFile, InMemory — in
-> `the_same_fan_out_resolves_across_embedded_backends`. The fan-out code is identical; only the
+> `the_same_wiring_resolves_across_embedded_backends`. The wiring is identical; only the
 > backends differ. See [[Choosing a Backend]].
 
 ---

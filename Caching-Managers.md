@@ -514,7 +514,7 @@ stamp-ordered, but the value is shared mutable state and freshness is bounded:
 
 > ⚠️ **Gotcha** — cross-process writes are invisible to a local cache *on their own*. The built-in
 > answer is **[[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]** (`CacheSync`): it drives exactly
-> these `invalidate`/`evict` knobs from a backend change feed (Mongo/Postgres) or version polling
+> these `invalidate`/`evict` knobs from a backend change feed (Mongo/Postgres/files) or version polling
 > (MySQL/MariaDB), so you don't hand-wire Redis. Pair it with a TTL as the safety net. Optimistic
 > locking only protects the **write** side, and only on versioned backends that enforce it
 > (MySQL/MariaDB, PostgreSQL, Mongo) — see [[Optimistic Locking]].

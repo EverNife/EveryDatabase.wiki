@@ -258,5 +258,5 @@ untouched.
 - [[Schema Migrations]] — `LocalFileMigration`, `_schema_migrations.json`, forward-only.
 - [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key/collection contract and filename sanitisation.
 - [[Transactions]] — why local files opt out, and the backends that don't.
-- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — no push feed in v1; version polling (deletes only).
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the OS watch-service push feed, which also sees edits made outside the app.
 - [[Moving Data Between Backends]] — migrate a YAML local-file store into SQL/Mongo (codec change).

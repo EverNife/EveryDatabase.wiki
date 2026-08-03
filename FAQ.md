@@ -161,7 +161,7 @@ reloaded over, so the in-memory change isn't lost. → [[Caching Managers]]
 ### A change in another process isn't visible in my cache. Why?
 
 A local in-memory cache only sees its *own* writes. Wire **`CacheSync`** to fix it: it turns another
-instance's write into a local `invalidate`/`evict` via a backend change feed (Mongo/Postgres) or
+instance's write into a local `invalidate`/`evict` via a backend change feed (Mongo/Postgres/files) or
 version polling (MySQL/MariaDB) — `CacheSync.attach(storage).pollEvery(d).bind(manager).start()`. Keep a
 `CachePolicy.ttl(...)` as the safety net for a dropped event. Optimistic locking guards *write*
 staleness, not *read* staleness. → [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]]

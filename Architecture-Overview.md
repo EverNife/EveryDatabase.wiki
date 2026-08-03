@@ -97,7 +97,7 @@ if (storage instanceof SchemaAwareStorage schema) {
 |---|---|---|---|
 | **`TransactionalStorage`** | `inTransaction(scope → future)`; scope repositories share one connection, commit on success, roll back on exception or `scope.rollback()`. | SQL (incl. H2), Mongo (replica set required), InMemory (no isolation) | LocalFile |
 | **`SchemaAwareStorage`** | `register(migrations…).migrate()`; forward-only, versions tracked in a reserved `_schema_migrations` table/collection/file. | SQL, Mongo, LocalFile, GroupedFile, InMemory (ephemeral ledger) | — |
-| **`ChangeFeedStorage`** | `subscribe(listener)` + `originId()`; a backend-native push feed so other instances can invalidate their caches. Wired via the manager's `CacheSync`. | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory (local writes) | MySQL/MariaDB, H2, LocalFile *(use polling)* |
+| **`ChangeFeedStorage`** | `subscribe(listener)` + `originId()`; a backend-native push feed so other instances can invalidate their caches. Wired via the manager's `CacheSync`. | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory (local writes), LocalFile and GroupedFile (OS watch service) | MySQL/MariaDB, H2 *(use polling)* |
 
 Typed builders (`createSQL`, `createPostgreSQL`, etc.) return the **concrete type**, so when the
 backend is known at compile time you call `inTransaction` directly without a cast.

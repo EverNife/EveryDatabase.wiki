@@ -67,10 +67,11 @@ MySQL → Mongo is no code change, it just gets faster (push instead of poll).
 source** — the storage passed to `attach(storage)`, or (under `auto()`) each manager's own
 `CachingManager.storage()` — and per group picks:
 
-- **Push** — if that source implements **`ChangeFeedStorage`** (MongoDB, PostgreSQL, InMemory), it
-  `subscribe`s to the native change feed. Events arrive as writes happen; `pollEvery` is ignored.
-- **Poll** — otherwise (MySQL/MariaDB, H2, LocalFile, GroupedFile) it runs a **`PollingCacheSync`**
-  every `pollEvery(...)` interval, version-checking the keys currently in the cache.
+- **Push** — if that source implements **`ChangeFeedStorage`** (MongoDB, PostgreSQL, InMemory,
+  LocalFile, GroupedFile), it `subscribe`s to the native change feed. Events arrive as writes happen;
+  `pollEvery` is ignored.
+- **Poll** — otherwise (MySQL/MariaDB, H2) it runs a **`PollingCacheSync`** every `pollEvery(...)`
+  interval, version-checking the keys currently in the cache.
 
 ```java
 CacheSync.attach(storage)
@@ -87,8 +88,9 @@ CacheSync.attach(storage)
 
 ## Per-backend matrix
 
-The only backends where "many instances share state" is real are the networked ones, so that's where
-push matters. Polling works everywhere through `Repository.versions(...)`.
+Push matters wherever instances genuinely share state: the networked backends, and a directory two
+processes both write (a network mount, or one process holding two storages). Polling works everywhere
+through `Repository.versions(...)`.
 
 | Backend | Push (`ChangeFeedStorage`) | Transport | Poll fallback | Update detection on poll |
 |---|:---:|---|:---:|:---:|
@@ -97,8 +99,8 @@ push matters. Polling works everywhere through `Repository.versions(...)`.
 | **InMemory** | ✅ | local-write callback (per-process reference impl) | ✅ | n/a (push) |
 | **MySQL / MariaDB** | ❌ | **Jedis pub/sub (opt-in)** | ✅ (primary) | ✅ versioned only |
 | **H2** | ❌ | **Jedis pub/sub (opt-in)** | ✅ | ❌ deletes only |
-| **LocalFile** | ❌ *(v1)* | **Jedis pub/sub (opt-in)** | ✅ (full scan) | ❌ deletes only |
-| **GroupedFile** | ❌ *(v1)* | **Jedis pub/sub (opt-in)** | ✅ (full scan) | ❌ deletes only |
+| **LocalFile** | ✅ | OS watch service (`WatchService`) | ✅ (full scan) | ✅ file stamp |
+| **GroupedFile** | ✅ | OS watch service (`WatchService`) | ✅ (full scan) | ✅ file stamp |
 
 A few footnotes:
 
@@ -111,9 +113,17 @@ A few footnotes:
   connection), but is **fire-and-forget**: an instance disconnected during a `NOTIFY` misses it →
   pair the managers with a `CachePolicy.ttl(...)` safety net.
 - **MySQL/MariaDB** has no native pub/sub — polling is the intended path.
-- **H2 / LocalFile / GroupedFile** are embedded/single-node, so cross-process sync is mostly moot;
-  polling there catches **deletes only** because they don't enforce `lock_version` (every existing key
-  reports version `0`, so an in-place update is invisible to the poller — see [[Optimistic Locking]]).
+- **LocalFile / GroupedFile** push through the operating system's own file-watch notification, one
+  daemon thread per storage. This is the only feed that sees a change made **outside the
+  application** — an administrator editing a YAML file by hand invalidates caches exactly like a
+  write through the API. Two caveats: the event carries **no origin** (a file system has nowhere to
+  record who wrote a file), so a local write echoes back as one self-invalidation; and on macOS the
+  JDK falls back to an internal polling watcher with second-scale latency.
+- **H2** is embedded and single-node, so cross-process sync is mostly moot; polling there catches
+  **deletes only**, because it does not enforce `lock_version` (every existing key reports version
+  `0`, so an in-place update is invisible to the poller — see [[Optimistic Locking]]). The file
+  backends have no lock column either, but stamp each key from its own file, so polling detects
+  their updates too.
 - **Jedis pub/sub** (the **Transport** column) is an **opt-in** third mechanism giving the feedless
   backends *real push* (lower latency than polling, no per-key version-check load on the DB). See
   [the pub/sub transport section](#jedis-transport) below.
@@ -215,9 +225,9 @@ An **optional add-on module** — declare it alongside `everydatabase-manager` a
 (it brings the Jedis client; nothing else does). Available from **1.0.5**:
 
 ```groovy
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.2.0'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.2.0'
-implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.0'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager-jedis:1.2.1'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-manager:1.2.1'
+implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.1'
 ```
 
 ### Wiring it: `.via(transport)`

@@ -365,5 +365,5 @@ interrupted between two of them and leave the key half-updated.
 - [[Schema Migrations]] — `GroupedFileMigration`, `_schema/migrations.json`, forward-only.
 - [[Entities, Keys & Collections|Entities-Keys-and-Collections]] — the key/collection contract and filename sanitisation.
 - [[Transactions]] — why grouped files opt out, and the backends that don't.
-- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — no push feed in v1; version polling (deletes only).
+- [[Cross-Process Cache Sync|Cross-Process-Cache-Sync]] — the OS watch-service push feed, which also sees edits made outside the app.
 - [[Moving Data Between Backends]] — migrate a grouped-file store into SQL/Mongo (codec change).

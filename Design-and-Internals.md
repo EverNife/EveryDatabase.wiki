@@ -52,7 +52,7 @@ The capability interfaces:
 |---|---|---|
 | `tx.TransactionalStorage` | `inTransaction(scope -> future)` | SQL (incl. H2), Mongo (replica set), InMemory (no isolation) — **not** LocalFile, GroupedFile |
 | `schema.SchemaAwareStorage` | `register(...).migrate()`, forward-only, `_schema_migrations` | SQL, Mongo, LocalFile, GroupedFile, InMemory (ephemeral ledger) — every backend |
-| `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()`, a push feed for cross-process cache invalidation | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory — **not** MySQL/MariaDB, H2, LocalFile, GroupedFile (they poll) |
+| `changefeed.ChangeFeedStorage` | `subscribe(listener)` + `originId()`, a push feed for cross-process cache invalidation | Mongo (Change Streams), PostgreSQL (`LISTEN/NOTIFY`), InMemory, LocalFile and GroupedFile (OS watch service) — **not** MySQL/MariaDB, H2 (they poll) |
 
 > 🧭 **Decision** — a flag (`storage.supportsTransactions()`) would let a backend *claim* a feature it can't
 > honor, deferring the failure to runtime. An interface makes "no backend pretends to support something it
