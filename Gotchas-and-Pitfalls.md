@@ -326,6 +326,31 @@ unreadable file, then repair or remove it.
 
 ---
 
+## 23. A `Ref` that crossed a manager hot-swap keeps the old *default* policy
+
+After a reload swaps a manager generation in place (`RefRegistry.managerReplacing` + the retired
+manager's `clearCache()`), every live `Ref` resolves the **new** manager on its next access — the
+*data* is always the new generation's. But the ref's *effective freshness policy* is memoized on
+first resolution and never re-derived: a ref that memoized the **retired manager's default policy**
+keeps applying it, even if the new manager was created with a different default.
+
+```java
+// gen 1: manager default = always()   → ref resolves once, memoizes always()
+// swap to gen 2: manager default = ttl(30s)
+ref.resolve();   // data: gen 2. freshness verdict: still always() — the memoized default
+```
+
+Per-reference overrides (`@RefPolicy`, `withPolicy`/`withTtl`) are unaffected: an override always
+beats the manager default, so it is the same before and after the swap.
+
+> 💡 **Tip** — if a reload deliberately changes a type's default policy and the stale verdict
+> matters, resolve through fresh refs (`registry.ref(key, type)`) or give the field a `@RefPolicy`;
+> a long-held ref built before the swap keeps the old default until it is replaced.
+
+→ [[Typed References|Typed-References]] → *Surviving a reload*
+
+---
+
 ## See also
 
 - [[FAQ / Troubleshooting|FAQ]] — these traps as "exception → cause → fix".

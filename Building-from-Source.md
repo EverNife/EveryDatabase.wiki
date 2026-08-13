@@ -125,7 +125,7 @@ version **1.1.0**. Then point the consumer at `mavenLocal()`:
 ```groovy
 repositories { mavenLocal() }
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.1'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.3.0'
 }
 ```
 

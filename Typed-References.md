@@ -145,6 +145,48 @@ a self-refreshing live handle. The cell/stamp/tombstone machinery is detailed in
 
 ---
 
+## Surviving a reload: hot-swapping the manager generation
+
+A registry can outlive its managers. A host that reloads its storage layer (a new config, new
+`Storage` instances) keeps the **same `RefRegistry` object** and swaps only its *content*, manager
+by manager — so every `Ref` alive from before the reload (in entity fields, GUIs, statics) resolves
+the new generation on its next access, without anyone enumerating or rebinding refs (there is no
+list of live refs, and none is needed):
+
+```java
+// build the new generation FIRST — the old one keeps serving until the swap
+CachingManager<UUID, Guild> fresh = refRegistry.managerReplacing(
+        descriptor, freshStorage, CachePolicy.always(),
+        retired -> {
+            CachingManager<?, ?> old = (CachingManager<?, ?>) retired;
+            old.flushDirty().join();   // 1. nothing pending is lost
+            old.clearCache();          // 2. every cell marks evicted → live Refs re-resolve
+        });
+oldStorage.close().join();             // 3. close what the old generation owned
+```
+
+`RefRegistry.replace(type, resolver)` (which `managerReplacing` uses) is **atomic per type**: at no
+instant is the type unresolvable, so a `resolve()` racing the swap sees the old manager or the new
+one — never an exception, never `null`. The unregister-then-register dance has exactly that window;
+don't use it for a live swap.
+
+The **`clearCache()` on the retired manager is the step that cannot be skipped**. A live `Ref`'s
+memoized cell belongs to the retired manager, and under `CachePolicy.always()` that memo would be
+served forever; `clearCache()` marks every cell evicted, which is precisely what makes each live
+ref fall back to the registry on its next `peek()`/`resolve()` — where the new manager now answers.
+The teardown order is always *flush pending → `clearCache()` → close*: flushing after the clear
+would find no cells, and closing before the flush would lose them.
+
+For accidental duplicates `register` still throws; `replace`/`managerReplacing` are the deliberate
+gesture of whoever orchestrates a reload.
+
+> ⚠️ **Gotcha** — one thing does *not* refresh across a swap: a ref that memoized the retired
+> manager's **default policy** keeps it (the data comes from the new manager; the freshness verdict
+> stays the old default). Per-reference overrides (`@RefPolicy`, `withPolicy`) always win and are
+> unaffected. See [[Gotchas & Pitfalls|Gotchas-and-Pitfalls]].
+
+---
+
 ## Binding: which registry a `Ref` resolves against
 
 A `Ref` resolves **only** against the `RefRegistry` it is *bound* to. There is no global registry to

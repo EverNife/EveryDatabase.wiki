@@ -21,10 +21,10 @@ repositories {
 
 dependencies {
     // RECOMMENDED — full deps as normal POM dependencies; override any version yourself:
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.1'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.3.0'
 
     // OR runtime download — tiny jar, the same set is fetched at runtime via Libby:
-    //implementation 'br.com.finalcraft.everydatabase:everydatabase-libby:1.2.1'
+    //implementation 'br.com.finalcraft.everydatabase:everydatabase-libby:1.3.0'
 }
 ```
 
@@ -59,7 +59,7 @@ downgrade. In Maven, your nearest declaration always wins.
 
 ```groovy
 dependencies {
-    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.2.1'
+    implementation 'br.com.finalcraft.everydatabase:everydatabase-core:1.3.0'
 
     implementation 'com.fasterxml.jackson.core:jackson-databind:2.17.2'   // upgrade Jackson
     runtimeOnly    'com.mysql:mysql-connector-j:8.4.0!!'                  // force-downgrade the MySQL driver
@@ -70,7 +70,7 @@ dependencies {
 
 ```groovy
 // Only target SQL? Drop the Mongo driver entirely:
-implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.2.1') {
+implementation('br.com.finalcraft.everydatabase:everydatabase-core:1.3.0') {
     exclude group: 'org.mongodb'
 }
 ```
