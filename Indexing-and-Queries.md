@@ -116,8 +116,11 @@ EntityDescriptor<UUID, TestPlayer> PLAYERS = EntityDescriptor.builder(UUID.class
 | `IndexHint.integer(path)` | `INT` | `INT` | `int` / `Integer` |
 | `IndexHint.bigInt(path)` | **`LONG`** | `BIGINT` | `long` / `Long` |
 | `IndexHint.decimal(path)` | **`DOUBLE`** | `DOUBLE` | `double` / `float` |
+| `IndexHint.bigDecimal(path)` | `DECIMAL` | `NUMERIC` / `DECIMAL(65,30)` | `java.math.BigDecimal` |
 | `IndexHint.bool(path)` | `BOOLEAN` | `BOOLEAN` | `boolean` / `Boolean` |
-| `IndexHint.timestamp(path)` | `TIMESTAMP` | `DATETIME(3)` / `TIMESTAMPTZ` | `long` / `Instant` / `LocalDateTime` |
+| `IndexHint.timestamp(path)` | `TIMESTAMP` | `DATETIME(3)` / `TIMESTAMPTZ` | `long` / `Instant` / `LocalDateTime` / `ZonedDateTime` / `OffsetDateTime` / `java.util.Date` |
+| `IndexHint.date(path)` | `DATE` | `DATE` | `java.time.LocalDate` |
+| `IndexHint.uuid(path)` | `UUID` | `CHAR(36)` / native `UUID` | `java.util.UUID` |
 
 Modifiers return a new immutable hint: `IndexHint.string("name").asDescending()` (or `.asAscending()`).
 
@@ -125,6 +128,15 @@ Modifiers return a new immutable hint: `IndexHint.string("name").asDescending()`
 > index (for Java `long`), and `decimal(...)` produces a **`DOUBLE`** index (for Java `double`).
 > There is no `IndexHint.long(...)` (`long` is a reserved word) and no `IndexHint.double(...)`. Reach
 > for `bigInt` whenever the field is a `long`, and `decimal` whenever it's a `double`/`float`.
+>
+> A `LocalDate` is a **`DATE`**, not a `TIMESTAMP`: it names a day, and turning a day into a moment
+> takes a time zone it does not carry. Declaring `@Indexed(type = Instant.class)` on one is refused
+> at `build()` — before this check it compiled, saved, and indexed `null` on every row.
+>
+> For a `java.math.BigDecimal` field, reach for **`bigDecimal(...)`** instead: `decimal(...)` would
+> round every amount through a `double` on the way into the index, folding two values that differ
+> past the 17th significant digit into one. `bigDecimal(...)` compares them as decimals — `2.50` and
+> `2.5` are one number, `1.0000000000000000001` and `1.0` are two.
 
 ### Combining the two — and the duplicate rule
 

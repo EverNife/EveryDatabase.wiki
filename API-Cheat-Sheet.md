@@ -115,8 +115,11 @@ EntityDescriptor.builder(Class<K> keyType, Class<V> type)   // keyType is FIRST
 | `IndexHint.integer(path)` | INT | `@Indexed` on an `int`/`Integer` |
 | `IndexHint.bigInt(path)` | LONG | `@Indexed` on a `long`/`Long` |
 | `IndexHint.decimal(path)` | DOUBLE | `@Indexed` on a `double` |
+| `IndexHint.bigDecimal(path)` | DECIMAL | `@Indexed` on a `BigDecimal` |
 | `IndexHint.bool(path)` | BOOLEAN | `@Indexed` on a `boolean` |
-| `IndexHint.timestamp(path)` | TIMESTAMP | `@Indexed` on a date/`Instant` |
+| `IndexHint.timestamp(path)` | TIMESTAMP | `@Indexed` on an `Instant`/`LocalDateTime`/`ZonedDateTime`/`OffsetDateTime`/`Date` |
+| `IndexHint.date(path)` | DATE | `@Indexed` on a `LocalDate` |
+| `IndexHint.uuid(path)` | UUID | `@Indexed` on a `java.util.UUID` |
 
 Order helpers: `IndexHint.descending(path)`, `hint.asDescending()` / `.asAscending()`.
 `@Indexed(path = "...", type = String.class, order = IndexHint.Order.DESCENDING)` on a field is merged
