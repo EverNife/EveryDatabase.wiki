@@ -476,6 +476,55 @@ out).
 
 ---
 
+## Reacting to a remote change: `onRemoteChange`
+
+Invalidation tells the cache *"reload"*; sometimes the application must know too - a wallet held open
+on screen, a section that keeps derived state. `onRemoteChange` hands you every remote change the sync
+applies:
+
+```java
+import br.com.finalcraft.everydatabase.manager.sync.RemoteChangeListener;
+
+CacheSync sync = CacheSync.attach(storage)
+        .onRemoteChange((manager, key, event) -> {
+            // key is already parsed to the manager's key type; the cell is still cached here
+            log.info(event.op() + " of " + key + " in " + manager.collection() + " by " + event.originId());
+        })
+        .bind(wallets)
+        .start();
+```
+
+- **Order.** The listener runs **before** the cell is invalidated (SAVE) or evicted (DELETE), so it can
+  still read the instance the cache holds (`peekCell` / `isCached`). Right after it returns, the sync
+  does what it always did.
+- **Thread.** It runs on the delivery thread - the feed's or transport's listener thread, or the caller
+  of `deliver(...)`. Keep it cheap and non-blocking: a slow listener delays every later event.
+- **Failure.** A throw goes to `onError(...)` and the invalidate/evict still happens; a listener never
+  stops the sync from doing its job.
+- **What never reaches it.** An own-origin event that is skipped (see above - `includeOwnOrigin()`
+  lets it through), a key that does not parse, an event no bound manager matches, and the whole
+  **polling** path: polling compares versions and has no event, so a manager kept fresh by polling
+  never calls the listener.
+- **One listener.** At most one; the latest `onRemoteChange(...)` wins and `null` clears it. Callable
+  before or after `start()`.
+
+### Injecting an event: `deliver(event)`
+
+`sync.deliver(event)` runs a `ChangeEvent` through the same push routing a real feed uses - own-origin
+skip, `backendId`/collection routing, the listener, invalidate/evict and the `stats()` counters - on the
+calling thread:
+
+```java
+sync.deliver(new ChangeEvent("wallets", playerId.toString(), ChangeOp.SAVE, 7L, "other-server"));
+```
+
+It is meant for tests (simulate another server without a second process) and for bridging a transport
+the sync does not own. It needs a started sync (`IllegalStateException` before `start()` or after
+`close()`), and a sync with no push source - storages without a change feed and no `.via(transport)` -
+refuses, since there is no push routing to run the event through.
+
+---
+
 ## `PollingCacheSync` — the pull primitive
 
 For backends without a push feed, `CacheSync`'s fallback delegates to `PollingCacheSync`. You can also
@@ -529,6 +578,8 @@ and then:
   keeps the JVM alive — but always `close()` your `CacheSync` on shutdown to stop them cleanly. See
   [[Concurrency & Threading|Concurrency-and-Threading]].
 - `isRunning()` reports whether the sync started with at least one push or poll group.
+- The `onRemoteChange` listener runs on the push delivery thread (or the caller of `deliver(...)`),
+  before the invalidate/evict - never on the poller thread.
 
 ---
 
